@@ -118,6 +118,7 @@ h3{
 }
 .rss-status span{ cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
 .rss-status a{ margin-left: auto; cursor: pointer; text-decoration: none; }
+.rss-status a + a{ margin-left: 0; }
 
 /* keep wide posts (code blocks, tables) from stretching the page on mobile; scroll inside the post instead */
 .raw-html{

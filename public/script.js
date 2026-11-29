@@ -791,6 +791,8 @@ function drawFooter(){
     forceUpdate()
   })
   swVersion().then(v => verSel.text(v || 'no worker'))
+  sel.append('a').at({href: '#', title: 'drop the saved app and load it again'}).text('reload')
+    .on('click', () => { d3.event.preventDefault(); forceUpdate() })
 
   drawCount()
   readSaved()
