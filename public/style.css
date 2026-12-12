@@ -137,9 +137,34 @@ h3{
   overflow-x: auto;
 }
 
-
-
-
-
-
-
+/* up while the list on screen is a saved copy (drawPill). Fixed, so nothing moves; the delay
+   keeps a quick answer from flashing it */
+.rss-pill{
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 200;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: #444;
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+}
+.rss-pill.on{ visibility: visible; transition: visibility 0s .3s; }
+.rss-pill.spin:before{
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  border: 2px solid #999;
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: rss-spin .8s linear infinite;
+}
+@keyframes rss-spin{ to{ transform: rotate(360deg); } }

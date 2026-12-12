@@ -39,7 +39,7 @@ function fixtures(){
       'content:encoded': i % 9 ? '<p>body of post ' + i + '</p>' : '',
       longPost: i % 9 ? undefined : 'example.com-post-' + i,
     }))
-    recent = today.map(d => Object.assign({}, d, {href: d.href + '-old', isoDate: new Date(Date.parse(d.isoDate) - 3*864e5).toISOString()}))
+    recent = today.map(d => Object.assign({}, d, {href: d.href + '-old', longPost: d.longPost && d.longPost + '-old', isoDate: new Date(Date.parse(d.isoDate) - 3*864e5).toISOString()}))
     favicons = []
   }
   var sorted = today.slice().sort((a, b) => a.isoDate < b.isoDate ? 1 : -1)
@@ -383,13 +383,14 @@ async function main(){
     }
     var down = await rendered('down')
     var hang = await rendered('hang')
-    // a never-opened long post on a hung connection must not say loading… forever
+    // a long post that never got saved, on a hung connection, must not say loading… forever
     S.reset()
     S.set('data', 'hang')
     var w = await visit(ctx, POST, 2000)
-    var other = await w.page.evaluate(lp => {
+    var other = await w.page.evaluate(async lp => {
       var n = Array.from(document.querySelectorAll('.item')).find(n => n.__data__.longPost && n.__data__.longPost != lp)
       if (!n) return null
+      for (var k of await caches.keys()) await (await caches.open(k)).delete(dataURL('longposts/' + n.__data__.longPost))
       n.querySelector('.post-title').dispatchEvent(new MouseEvent('click', {bubbles: true}))
       return n.__data__.longPost
     }, opened)
@@ -400,6 +401,75 @@ async function main(){
     }, other)
     row('long post: opened before renders with no network; never-opened gives up', {downMs: down, hangMs: hang, neverOpened},
       {down: down != null && down < 500, hang: hang != null && hang < 500, neverOpenedGivesUp: !other || /couldn't load/.test(neverOpened)})
+    await ctx.close()
+  })
+
+  test('long posts: all saved in the background, one never opened reads offline', async () => {
+    var ctx = await context()
+    await prime(ctx, POST, 'fresh')
+    var v = await visit(ctx, POST, 2500)
+    var saved = (v.footer.match(/(\d+)\/(\d+) saved/) || []).slice(1).map(Number)
+    await v.page.close()
+    S.reset()
+    S.set('data', 'down')
+    var w = await visit(ctx, POST, 1500)
+    var text = await w.page.evaluate(async () => {
+      var ns = Array.from(document.querySelectorAll('.item')).filter(n => n.__data__.longPost)
+      var n = ns[ns.length - 1]
+      n.querySelector('.post-title').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+      await new Promise(r => setTimeout(r, 400))
+      return n.querySelector('.raw-html').textContent
+    })
+    // dropped partway: what is left is saved once the signal is back
+    await w.page.evaluate(async () => {
+      for (var k of await caches.keys()) for (var q of await (await caches.open(k)).keys()) if (q.url.includes('/longposts/')) await (await caches.open(k)).delete(q)
+      savedSet.clear()
+      saveLongPosts()
+    })
+    await sleep(500)
+    var none = await w.page.evaluate(() => savedSet.size)
+    S.reset()
+    await w.page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await sleep(2000)
+    var after = await w.page.evaluate(() => savedSet.size)
+    row('long posts: saved in the background', {saved, text: text.slice(0, 30), none, after},
+      {all: saved[0] > 0 && saved[0] == saved[1], readsOffline: /long post/.test(text), noneWhileDown: none == 0, resumes: after == saved[1]})
+    await ctx.close()
+  })
+
+  test('pill: up over a saved list, gone once fresh, nothing moves', async () => {
+    var ctx = await context()
+    await prime(ctx)
+    S.set('data', 'slow', 2500)
+    var v = await visit(ctx, POST, 1600)
+    var pill = () => v.page.evaluate(() => {
+      var n = document.querySelector('.rss-pill')
+      var i = document.querySelector('.item').getBoundingClientRect()
+      return {shown: getComputedStyle(n).visibility == 'visible', text: n.textContent, top: i.top, w: document.documentElement.scrollWidth}
+    })
+    var up = await pill()
+    await sleep(2500)
+    var gone = await pill()
+    S.set('data', 'down')
+    await v.page.close()
+    v = await visit(ctx, POST, 1600)
+    var off = await pill()
+    row('pill', {up, gone, off}, {up: up.shown && /checking/.test(up.text), gone: !gone.shown, noSignal: off.shown && /no signal/.test(off.text), still: up.top == gone.top && up.w == gone.w})
+    await ctx.close()
+  })
+
+  test('back after days away: the days between the saved month and today show up', async () => {
+    var ctx = await context()
+    S.state.recentCut = 20
+    await prime(ctx)
+    S.state.recentCut = 0
+    S.set('data', 'slow', 1000)
+    var v = await visit(ctx, POST, 1200)
+    var before = v.items
+    await sleep(2500)
+    var s = await look(v.page)
+    var dupes = await v.page.evaluate(() => { var h = d3.selectAll('.item').data().map(d => d.href); return h.length - new Set(h).size })
+    row('back after days away', {before, after: s.items, dupes}, {all: s.items == fx.lists.fresh.length + fx.recent.length, noDupes: dupes == 0})
     await ctx.close()
   })
 

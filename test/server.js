@@ -34,6 +34,7 @@ function start({port, lists, recent, favicons}){
     data: {mode: 'normal', ms: 0},
     shell: {mode: 'normal', ms: 0},
     list: 'fresh',
+    recentCut: 0,       // leaves this many of the newest posts out of items-recent
     build: 0,
     hits: {},
     hung: [],
@@ -68,7 +69,7 @@ function start({port, lists, recent, favicons}){
     if (g){
       var name = g[1]
       if (name == 'items-today') return [bufs[state.list], 'application/json', listAt[state.list]]
-      if (name == 'items-recent') return [bufs.recent, 'application/json', listAt.fresh]
+      if (name == 'items-recent') return [state.recentCut ? json(recent.slice(state.recentCut)) : bufs.recent, 'application/json', listAt.fresh]
       if (name == 'favicons') return [bufs.favicons, 'application/json', listAt.fresh]
       if (name.startsWith('longposts/')) return [json([{html: '<p>long post ' + name + '</p>'.repeat(20)}]), 'application/json', listAt.stale]
       return null

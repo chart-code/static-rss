@@ -220,6 +220,7 @@ function refreshList(manual){
   if (refresh.busy) return
   clearTimeout(refresh.timer)
   refresh.busy = true
+  drawCount()
   fetchData(itemURL, true).then(settled, () => settled(null))
 }
 
@@ -254,20 +255,26 @@ function refreshNow(){
   refreshList()
 }
 window.addEventListener('online', refreshNow)
+window.addEventListener('online', saveLongPosts)
+document.addEventListener('visibilitychange', saveLongPosts)
 document.addEventListener('visibilitychange', refreshNow)
 
 function mergeList(r){
-  var list = r.json
+  mergePosts(r.json)
+  listFresh = true
+  stamp(itemURL, r.res)
+  drawCount()
+  if (recent.retry) loadRecent()
+  saveLongPosts()
+}
+
+function mergePosts(list){
   var shown = new Map(d3.selectAll('.item').data().map(d => [d.href, d]))
   // a post already on screen keeps its row; its fields follow the server (a long post's file
   // name, say), and what the page hung on it (open, loaded html) stays
   list.forEach(d => { if (shown.has(d.href)) Object.assign(shown.get(d.href), d) })
   var add = list.filter(d => !shown.has(d.href))
   if (add.length) keepScroll(() => insertPosts(add))
-  listFresh = true
-  stamp(itemURL, r.res)
-  drawCount()
-  if (recent.retry) loadRecent()
 }
 
 // the first row with any of it on screen stays put while rows go in above it. At the very top
@@ -379,13 +386,65 @@ var recent = {done: false, retry: null}
 function loadRecent(){
   if (recent.done || (recent.retry && !recent.retry.idle())) return
   if (recent.retry) recent.retry.cancel()
-  recent.retry = retrier(() => getJSON(itemURL.replace('today', 'recent'))
+  // the saved copy nearly always beats a file this big, and it stops at the last visit: merge the
+  // server's in when it lands, or the days between that and items-today never show
+  var onNet = r => {
+    if (!recent.done || !r || !r.real) return
+    mergePosts(r.json)
+    drawCount()
+    saveLongPosts()
+  }
+  recent.retry = retrier(() => getJSON(itemURL.replace('today', 'recent'), false, onNet)
     .then(json => {
       if (recent.done) return
       recent.done = true
       drawDays(json, d3.select('.items').selectAll('div.date').data().map(d => d.key))
       readSaved()
     }), () => {})
+}
+
+// Long posts come in their own files, so one that was never opened used to need signal to open.
+// Once the list is up, save every one on it in the background, newest first, a few at a time
+// (~170 files, 3 MB for the month; after the first time only the new ones). A dead connection
+// stops it; it picks up again on 'online', on coming back to the tab, and every 30s.
+var longSave = {busy: false, timer: null, skip: new Set()}
+function saveLongPosts(){
+  if (itemURL != 'items-today' || !savedSet || !recent.done || longSave.busy || document.hidden) return
+  clearTimeout(longSave.timer)
+  var todo = _.uniq(d3.selectAll('.item').data().map(d => d.longPost))
+    .filter(d => d && !longSave.skip.has(d) && !savedSet.has(dataURL('longposts/' + d)))
+  if (!todo.length) return pruneLongPosts()
+
+  longSave.busy = true
+  var dead = false
+  var next = () => {
+    var name = !dead && todo.shift()
+    if (!name) return
+    return fetchData('longposts/' + name).then(() => {
+      savedSet.add(dataURL('longposts/' + name))
+      drawCount()
+    }, err => {
+      // an error page is about this one file, anything else is the connection
+      if (/^\d+$/.test(err.message)) longSave.skip.add(name)
+      else dead = true
+    }).then(next)
+  }
+  Promise.all([next(), next(), next()]).then(() => {
+    longSave.busy = false
+    if (dead) longSave.timer = setTimeout(saveLongPosts, 30e3)
+    else saveLongPosts()   // anything merged in meanwhile
+  })
+}
+
+// posts that have dropped off the list would otherwise pile up, 15 MB a month. Only against the
+// server's own list, never a saved one
+function pruneLongPosts(){
+  if (!listFresh || !window.caches) return
+  var keep = new Set(d3.selectAll('.item').data().map(d => d.longPost && dataURL('longposts/' + d.longPost)))
+  var old = [...savedSet].filter(u => !keep.has(u))
+  if (!old.length) return
+  old.forEach(u => savedSet.delete(u))
+  caches.open(DATA_CACHE).then(c => Promise.all(old.map(u => c.delete(u)))).catch(() => {})
 }
 
 function drawDays(items, prevDates=[]){
@@ -798,8 +857,19 @@ function drawFooter(){
   readSaved()
 }
 
+// The footer is a month of posts down, so while the list on screen is a saved copy a small pill
+// over the bottom of the screen says so, and goes away when the server's list is in
+var pillSel = null
+function drawPill(){
+  pillSel = pillSel || d3.select('body').append('div.rss-pill').at({role: 'status'})
+  var noSignal = netOk === false && !listFresh
+  pillSel.classed('on', !listFresh || refresh.busy).classed('spin', !noSignal)
+  if (!listFresh || refresh.busy) pillSel.text(noSignal ? 'no signal · showing saved posts, still trying' : 'checking for new posts…')
+}
+
 function drawCount(){
   if (!countSel) return
+  drawPill()
   var rows = d3.selectAll('.item').data()
   var str = rows.length + ' posts'
   // fresh: the server answered for this list. cached: it is the saved copy, and the page is
@@ -830,6 +900,7 @@ function readSaved(){
     .then(reqs => {
       savedSet = new Set(reqs.map(r => r.url).filter(u => u.includes('/generated/longposts/')))
       drawCount()
+      saveLongPosts()
     })
     .catch(() => {})
 }
