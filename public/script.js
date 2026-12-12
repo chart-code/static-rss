@@ -497,7 +497,8 @@ function drawPosts(postSel){
       // cache-first and their files never change. Either way it renders with no network wait and
       // no 'loading…': the placeholder is only for a post that has never been opened.
       // The datum copy is keyed on longPost, so a post whose file changed drops the stale copy.
-      if (!contentStr && d.longPost){
+      // A feed's one-line summary can come along with the long post; the long post wins
+      if (d.longPost){
         var rawHTMLSel = sel.append('div.raw-html')
         if (d.longKey == d.longPost){
           renderContent(d.longHtml)

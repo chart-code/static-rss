@@ -38,6 +38,7 @@ function fixtures(){
       isoDate: new Date(now - i*20*60e3).toISOString(),
       'content:encoded': i % 9 ? '<p>body of post ' + i + '</p>' : '',
       longPost: i % 9 ? undefined : 'example.com-post-' + i,
+      summary: i % 9 ? undefined : 'a one line summary',
     }))
     recent = today.map(d => Object.assign({}, d, {href: d.href + '-old', longPost: d.longPost && d.longPost + '-old', isoDate: new Date(Date.parse(d.isoDate) - 3*864e5).toISOString()}))
     favicons = []
