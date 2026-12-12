@@ -404,12 +404,13 @@ function loadRecent(){
 }
 
 // Long posts come in their own files, so one that was never opened used to need signal to open.
-// Once the list is up, save every one on it in the background, newest first, a few at a time
+// Once the list is up, save every one on it in the background, newest day first, a few at a time.
+// Today's and yesterday's start before the month's list (3.5 MB) is in, the rest follow it
 // (~170 files, 3 MB for the month; after the first time only the new ones). A dead connection
 // stops it; it picks up again on 'online', on coming back to the tab, and every 30s.
 var longSave = {busy: false, timer: null, skip: new Set()}
 function saveLongPosts(){
-  if (itemURL != 'items-today' || !savedSet || !recent.done || longSave.busy || document.hidden) return
+  if (itemURL != 'items-today' || !savedSet || longSave.busy || document.hidden) return
   clearTimeout(longSave.timer)
   var todo = _.uniq(d3.selectAll('.item').data().map(d => d.longPost))
     .filter(d => d && !longSave.skip.has(d) && !savedSet.has(dataURL('longposts/' + d)))
@@ -439,7 +440,7 @@ function saveLongPosts(){
 // posts that have dropped off the list would otherwise pile up, 15 MB a month. Only against the
 // server's own list, never a saved one
 function pruneLongPosts(){
-  if (!listFresh || !window.caches) return
+  if (!listFresh || !recent.done || !window.caches) return
   var keep = new Set(d3.selectAll('.item').data().map(d => d.longPost && dataURL('longposts/' + d.longPost)))
   var old = [...savedSet].filter(u => !keep.has(u))
   if (!old.length) return
