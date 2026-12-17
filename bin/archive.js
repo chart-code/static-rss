@@ -99,10 +99,10 @@ function main(){
     .filter(d => d.isoDate <= futureCutoff)
 
   // feeds posting more than once a day over the last 30 days; the reader puts their posts after
-  // the rarer feeds' within each day
+  // the rarer feeds' within each day. n+1 posts a whole issue at once, then little for weeks
   var rateCutoff = isoDaysAgo(30)
   var counts = _.countBy(posts.filter(d => d.isoDate >= rateCutoff), d => d.feedName)
-  posts.forEach(d => { if (counts[d.feedName] > 30) d.prolific = true })
+  posts.forEach(d => { if (counts[d.feedName] > 30 || d.feedName == 'n+1') d.prolific = true })
 
   posts = _.sortBy(posts, d => d.isoDate).reverse()
 
