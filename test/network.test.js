@@ -658,6 +658,30 @@ async function main(){
     await ctx.close()
   })
 
+  test('sync: a tab left open picks up marks from other devices on coming back', async () => {
+    var ctx = await context()
+    await prime(ctx, POST, 'fresh')
+    S.state.sync.mode = 'signedin'
+    var v = await visit(ctx, POST, 2500)
+    var page = v.page
+    await setHidden(page, true)
+    // read on the phone meanwhile
+    S.state.sync.marks[hrefAt(13)] = new Date().toISOString()
+    var gets = () => S.state.sync.log.filter(d => d == 'GET').length
+    var g0 = gets()
+    // back within a minute: no second pull
+    await setHidden(page, false)
+    await sleep(800)
+    var soon = gets() - g0
+    await setHidden(page, true)
+    await page.evaluate(() => { sync.at -= 61e3 })
+    await setHidden(page, false)
+    await sleep(1500)
+    row('sync: a tab left open picks up marks from other devices on coming back', {soon, gets: gets() - g0, requests: S.state.sync.log},
+      {notWithinAMinute: soon == 0, pulledOnReturn: gets() - g0 == 1, marked: await isRead(page, hrefAt(13))})
+    await ctx.close()
+  })
+
   test('sync: offline opens queue and flush later', async () => {
     var ctx = await context()
     await prime(ctx, POST, 'fresh')

@@ -595,7 +595,8 @@ function drawPosts(postSel){
 //
 // localStorage is still the record the page paints from. After the list is drawn, one GET (with
 // a deadline, like every fetch that holds a word on screen) merges the server's marks in, the
-// earliest date winning, and re-marks the rows; marks only this device has go up with it. A post
+// earliest date winning, and re-marks the rows; marks only this device has go up with it. Coming
+// back to the tab pulls again, at most once a minute. A post
 // opened after that is queued in localStorage and sent in a small batch a moment later, so an
 // open with no signal goes up on 'online' or on the next load. One request in flight at a time.
 var SYNC_URL = '/static-rss-state/read'
@@ -604,7 +605,8 @@ var SYNC_DAYS = 120       // the server drops marks older than this, so don't se
 var SYNC_BATCH = 300
 var SYNC_QUEUE = 'rss-sync-queue'
 var SYNC_OFF = 'rss-sync-off'
-var sync = {on: false, busy: false, failed: false, timer: null}
+var sync = {on: false, busy: false, failed: false, timer: null, at: 0}
+var SYNC_AGAIN_MS = 60e3  // coming back to the tab pulls again once the last pull is this old
 
 var isMark = (k, v) => /^https?:\/\//.test(k) && !!v && !isNaN(Date.parse(v))
 
@@ -654,6 +656,7 @@ function syncFetch(method, body, url = SYNC_URL){
 function syncPull(){
   if (syncIsOff() || sync.busy) return
   sync.busy = true
+  sync.at = Date.now()
   syncFetch('GET').then(json => {
     sync.busy = false
     sync.on = true
@@ -729,6 +732,11 @@ function syncQueue(href, iso){
 }
 
 window.addEventListener('online', () => syncFlush())
+// a tab left open (the laptop's, the Boox's) only pulled at load, so posts read on the phone
+// since stayed unread here until a reload. Coming back to it pulls again
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && drawn && Date.now() - sync.at > SYNC_AGAIN_MS) syncPull()
+})
 
 /* reading log ***************************************************************************/
 

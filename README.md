@@ -80,7 +80,8 @@ covers this page.
   `401 {"error":"signed out"}`, not the sign-in redirect.
 - Client (`read marks across devices` in `script.js`): after the list is drawn, one GET with a 10s
   deadline merges the server's marks in and re-marks rows, and pushes marks only this device
-  has. New opens queue in `localStorage` (`rss-sync-queue`) and go up in small batches, on
+  has. Coming back to the tab pulls again (at most once a minute), so a tab left open on the
+  laptop shows what was read on the phone. New opens queue in `localStorage` (`rss-sync-queue`) and go up in small batches, on
   `online` and on the next load if there was no signal. A 401 sets `rss-sync-off` in
   `sessionStorage` and the tab stops asking. When sync is on, the footer says "synced", or
   "3 to sync" while some are waiting. When it's off, the footer says nothing about it. `sw.js` never touches
