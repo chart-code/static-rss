@@ -474,6 +474,32 @@ async function main(){
     await ctx.close()
   })
 
+  test('back after days away, offline at load: the month list is asked for again once signal is back', async () => {
+    var ctx = await context()
+    S.state.recentCut = 20
+    await prime(ctx)
+    S.set('data', 'down')
+    var v = await visit(ctx, POST, 3000)
+    var before = v.items
+    S.state.recentCut = 0
+    S.set('data', 'normal')
+    await v.page.evaluate(() => dispatchEvent(new Event('online')))
+    await sleep(2500)
+    var s = await look(v.page)
+    // a tab left open for a day: the month list is asked for again when the next fresh list lands
+    S.state.recentCut = 0
+    var h0 = S.state.hits['/slinks/static-rss/generated/items-recent.json'] || 0
+    await v.page.evaluate(() => { recent.at -= 25*3600e3; refresh.at -= 11*60e3 })
+    await setHidden(v.page, true)
+    await setHidden(v.page, false)
+    await sleep(1500)
+    var again = (S.state.hits['/slinks/static-rss/generated/items-recent.json'] || 0) - h0
+    var dupes = await v.page.evaluate(() => { var h = d3.selectAll('.item').data().map(d => d.href); return h.length - new Set(h).size })
+    row('back after days away, offline at load', {before, after: s.items, again, dupes},
+      {gapFilled: s.items == fx.lists.fresh.length + fx.recent.length, askedAfterADay: again == 1, noDupes: dupes == 0})
+    await ctx.close()
+  })
+
   test('standalone /slinks/static-rss/, stale cache, slow 2000', async () => {
     var ctx = await context()
     await prime(ctx, STANDALONE)

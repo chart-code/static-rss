@@ -41,7 +41,9 @@ visible, at once on `online` and on becoming visible, never while hidden, one re
 Every fetch that holds a flag has a deadline: 15s for the answer to start and 60s for the body in
 the page, 12s in `sw.js` for the feed JSON, after which the worker hands over the saved copy. A
 fresh list is merged into the one on screen, not reloaded: new posts go in by date, open posts
-and read marks stay, and the row at the top of the screen stays put.
+and read marks stay, and the row at the top of the screen stays put. The month list (`items-recent.json`) is asked for
+again with that fresh list when the server's copy never landed (offline at load) or landed more
+than a day ago (a tab left open), since `items-today.json` only reaches back two days.
 
 Under the list is one muted line: how many posts are on screen, whether they are the server's list
 or the saved copy, how old the list is and how many of its long posts read with no signal ("312

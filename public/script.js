@@ -265,6 +265,12 @@ function mergeList(r){
   stamp(itemURL, r.res)
   drawCount()
   if (recent.retry) loadRecent()
+  // items-today only reaches back two days. A month list that came out of the cache with no
+  // server answer behind it, or a tab left open for days, has a gap before that: ask again
+  if (recent.done && !recent.busy && Date.now() - recent.at > RECENT_MS){
+    recent.busy = true
+    fetchData(itemURL.replace('today', 'recent')).then(onRecent, () => {}).then(() => recent.busy = false)
+  }
   saveLongPosts()
 }
 
@@ -382,19 +388,26 @@ Promise.all([
 // add posts from the last 90 days. Additive, so a failure shows nothing — but it is picked up
 // if a dead connection comes back: on 'online', and again when a fresh list lands, since the
 // retrier gives up after about a minute and a dead patch on a train can last longer
-var recent = {done: false, retry: null}
+// at: when the server's own month list last landed (mergeList asks again past RECENT_MS)
+var recent = {done: false, retry: null, at: 0, busy: false}
+var RECENT_MS = 24*3600e3
+
+// the saved copy nearly always beats a file this big, and it stops at the last visit: merge the
+// server's in when it lands, or the days between that and items-today never show
+function onRecent(r){
+  recent.busy = false
+  if (!r || !r.real) return
+  recent.at = Date.now()
+  if (!recent.done) return
+  mergePosts(r.json)
+  drawCount()
+  saveLongPosts()
+}
+
 function loadRecent(){
   if (recent.done || (recent.retry && !recent.retry.idle())) return
   if (recent.retry) recent.retry.cancel()
-  // the saved copy nearly always beats a file this big, and it stops at the last visit: merge the
-  // server's in when it lands, or the days between that and items-today never show
-  var onNet = r => {
-    if (!recent.done || !r || !r.real) return
-    mergePosts(r.json)
-    drawCount()
-    saveLongPosts()
-  }
-  recent.retry = retrier(() => getJSON(itemURL.replace('today', 'recent'), false, onNet)
+  recent.retry = retrier(() => (recent.busy = true, getJSON(itemURL.replace('today', 'recent'), false, onRecent))
     .then(json => {
       if (recent.done) return
       recent.done = true
