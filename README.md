@@ -20,7 +20,8 @@ npx hot-server # start a local server to render feeds
 `bin/update.sh` loops forever: `download.js` (fetch feeds, conditional GET w/ etags) → `parse.js` (parse xml, drop paywalled posts, fetch full text for summary-only feeds via `fulltext.js`) → `archive.js` (bake out `public/generated/*.json`) → `favicons.js`.
 
 Every post is kept as its own file under `bin/cache/days/<day>/`; `archive.js` reads the last 31 days
-out of it for `items-today.json`/`items-recent.json` and the sites that got a post for the `?feed=`
+out of it for `items-today.json`/`items-recent.json` (a post a feed re-dated sits in two day
+directories; only the copy first seen goes in) and the sites that got a post for the `?feed=`
 views, so an hourly run costs a readdir and a couple of thousand small reads rather than the whole
 830 MB archive. `bin/README.md` has the layout and the `--full` rebuild.
 

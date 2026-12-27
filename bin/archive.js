@@ -98,6 +98,16 @@ function main(){
     // posting from a timezone ahead of utc is normal.
     .filter(d => d.isoDate <= futureCutoff)
 
+  // a feed that re-dates a post (geohot's jekyll blog a day apart, a wordpress post rescheduled)
+  // leaves it in two day directories, and the list showed it twice. The copy first seen stays,
+  // so a post already read doesn't come back as new. Same href and same title: parentdata reuses
+  // one href for a new post every week, and those are kept
+  var seen = new Set()
+  posts = _.sortBy(posts, d => d.isoDate).filter(d => {
+    var key = d.href + ' ' + d.title
+    return !seen.has(key) && seen.add(key)
+  })
+
   // feeds posting more than once a day over the last 30 days; the reader puts their posts after
   // the rarer feeds' within each day. n+1 posts a whole issue at once, then little for weeks
   var rateCutoff = isoDaysAgo(30)
