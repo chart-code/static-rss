@@ -77,6 +77,11 @@ async function main(){
         d.feedIndex = i
         if (d.title && typeof d.title !== 'string') d.title = d.title._ || d.title.toString()
         d.href = d.guid && d.guid.includes && d.guid.includes('//') ? d.guid : d.link
+        // ParentData rewrites one page every week under one guid and link, so its weekly issues
+        // shared a row, a read mark and the first issue's article (fulltext.js and the long post
+        // file go by href). Each issue is its own post from 2026-12-28 on; the three already in
+        // the month keep the shared href rather than turning up twice
+        if (/parentdata\.org\/grown-ups\/latest\/?$/.test(d.link) && d.isoDate > '2026-12-28') d.href += '#' + d.isoDate.slice(0, 10)
 
         // trim feeds and delete unused properties
         delete d['content:encodedSnippet']
@@ -198,7 +203,8 @@ async function main(){
   items.forEach(d => {
     'content content:encoded'.split(' ').forEach(str => {
       if (d[str] && d[str].length > 40000){
-        d.longPost = sanitize(d.href || d.title).slice(-150)
+        // a '#' in the name would end the file's url there
+        d.longPost = sanitize(d.href || d.title).replace(/#/g, '-').slice(-150)
         var path = longpostdir + d.longPost + '.json', json = JSON.stringify([{html: d[str]}])
         if (!fs.existsSync(path) || fs.readFileSync(path, 'utf8') != json) fs.writeFileSync(path, json)
         d[str] = ''
