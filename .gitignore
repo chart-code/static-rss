@@ -9,6 +9,7 @@ public/generated/items.json
 public/generated/items-all.json
 public/generated/items-recent.json
 public/generated/items-today.json
+public/generated/items-*.json.br
 public/generated/dates/
 public/generated/feeds/
 public/generated/items-all/

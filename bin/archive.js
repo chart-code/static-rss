@@ -116,8 +116,8 @@ function main(){
 
   posts = _.sortBy(posts, d => d.isoDate).reverse()
 
-  util.writeAtomic(gendir + '/items-recent.json', JSON.stringify(posts))
-  util.writeAtomic(gendir + '/items-today.json', JSON.stringify(posts.filter(d => d.isoDate >= todayCutoff), null, 2))
+  util.writeWithBrotli(gendir + '/items-recent.json', JSON.stringify(posts))
+  util.writeWithBrotli(gendir + '/items-today.json', JSON.stringify(posts.filter(d => d.isoDate >= todayCutoff), null, 2))
   lap('items-*.json (' + posts.length + ' posts)')
 
   // The ?feed= view: a site's most recent posts, capped — the reader never pages back further.

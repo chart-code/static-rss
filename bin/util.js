@@ -1,4 +1,5 @@
 var fs = require('fs')
+var zlib = require('zlib')
 
 var rootdir = __dirname + '/../public/generated/items-all/'
 
@@ -38,6 +39,22 @@ function writeAtomic(path, str){
   var tmp = path + '.tmp'
   fs.writeFileSync(tmp, str)
   fs.renameSync(tmp, path)
+}
+
+// items-*.json also as a .br copy next to it. nginx sends the copy as it is (brotli_static in the
+// apex site's slinks location) instead of compressing the 11 MB month list on every request:
+// 2.2 MB instead of gzip's 3.1 MB, and no CPU. The copy goes first and the .json last, each
+// through writeAtomic, so a kill between them leaves a copy one cycle newer, never a broken one.
+// Whatever stops writing the copy has to delete it too, or nginx keeps sending the frozen one.
+function writeWithBrotli(path, str){
+  var buf = Buffer.from(str)
+  writeAtomic(path + '.br', zlib.brotliCompressSync(buf, {params: {
+    // 11 on the month list would be ~25 s of the box's one vCPU every hour, for 9% less
+    [zlib.constants.BROTLI_PARAM_QUALITY]: buf.length > 1e6 ? 9 : 11,
+    [zlib.constants.BROTLI_PARAM_LGWIN]: 24,
+    [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length,
+  }}))
+  writeAtomic(path, buf)
 }
 
 // what glob.sync(dir + '*' + ext) gave: no dotfiles, full paths sorted with localeCompare
@@ -90,4 +107,4 @@ function baseUrlOf(itemUrl, siteUrl){
   return ''
 }
 
-module.exports = { eachItem, saveItems, writeAtomic, filesIn, mkdir, hostname, domainOf, absolutizeHtml, baseUrlOf }
+module.exports = { eachItem, saveItems, writeAtomic, writeWithBrotli, filesIn, mkdir, hostname, domainOf, absolutizeHtml, baseUrlOf }
