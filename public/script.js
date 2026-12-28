@@ -428,6 +428,9 @@ function onRecent(r){
 // ahead of this device's clock (a clock that's behind would never see it age), or with nothing
 // saved, the server's copy races the saved one as before.
 function loadRecent(){
+  // a ?feed= page's file already holds the site's 100 newest posts: 'feeds/x' has no 'today' to
+  // swap for 'recent', so this asked for the same file again
+  if (itemURL != 'items-today') return
   if (recent.done || (recent.retry && !recent.retry.idle())) return
   if (recent.retry) recent.retry.cancel()
   var path = itemURL.replace('today', 'recent')
