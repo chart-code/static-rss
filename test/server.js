@@ -38,13 +38,13 @@ function start({port, lists, recent, favicons}){
     data: {mode: 'normal', ms: 0},
     shell: {mode: 'normal', ms: 0},
     list: 'fresh',
-    recentCut: 0,       // leaves this many of the newest posts out of items-recent
+    recentCut: 0,       // leaves this many of the newest posts out of items-recent, written days ago
     build: 0,
     hits: {},
     hung: [],
     sync: {mode: 'signedout', marks: {}, log: [], events: [], dropLog: 0},
   }
-  var listAt = {stale: Date.now() - 3*3600e3, fresh: Date.now() - 5*60e3}
+  var listAt = {stale: Date.now() - 3*3600e3, fresh: Date.now() - 5*60e3, away: Date.now() - 5*864e5}
   var json = v => Buffer.from(JSON.stringify(v))
   var bufs = {stale: json(lists.stale), fresh: json(lists.fresh), recent: json(recent), favicons: json(favicons)}
 
@@ -73,7 +73,7 @@ function start({port, lists, recent, favicons}){
     if (g){
       var name = g[1]
       if (name == 'items-today') return [bufs[state.list], 'application/json', listAt[state.list]]
-      if (name == 'items-recent') return [state.recentCut ? json(recent.slice(state.recentCut)) : bufs.recent, 'application/json', listAt.fresh]
+      if (name == 'items-recent') return state.recentCut ? [json(recent.slice(state.recentCut)), 'application/json', listAt.away] : [bufs.recent, 'application/json', listAt.fresh]
       if (name == 'favicons') return [bufs.favicons, 'application/json', listAt.fresh]
       if (name.startsWith('longposts/')) return [json([{html: '<p>long post ' + name + '</p>'.repeat(20)}]), 'application/json', listAt.stale]
       return null

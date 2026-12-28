@@ -392,7 +392,8 @@ Promise.all([
 // add posts from the last 90 days. Additive, so a failure shows nothing — but it is picked up
 // if a dead connection comes back: on 'online', and again when a fresh list lands, since the
 // retrier gives up after about a minute and a dead patch on a train can last longer
-// at: when the server's own month list last landed (mergeList asks again past RECENT_MS)
+// at: when the month list on screen was written: the server's copy landing, or the saved copy's
+// Last-Modified (mergeList asks again past RECENT_MS)
 var recent = {done: false, retry: null, at: 0, busy: false}
 var RECENT_MS = 24*3600e3
 
@@ -408,10 +409,22 @@ function onRecent(r){
   saveLongPosts()
 }
 
+// A saved month under RECENT_MS old is drawn at once, and the server's copy isn't asked for:
+// items-today reaches back two days, so the saved one is only short of posts dated before that
+// which went in since, and the server's is 3 MB to download and as much main thread again to
+// parse. mergeList asks for it once the saved one is a day old. Older than that, or with nothing
+// saved, the server's copy races the saved one as before.
 function loadRecent(){
   if (recent.done || (recent.retry && !recent.retry.idle())) return
   if (recent.retry) recent.retry.cancel()
-  recent.retry = retrier(() => (recent.busy = true, getJSON(itemURL.replace('today', 'recent'), false, onRecent))
+  var path = itemURL.replace('today', 'recent')
+  var net = () => (recent.busy = true, getJSON(path, false, onRecent))
+  recent.retry = retrier(() => (window.caches ? caches.match(dataURL(path)) : Promise.resolve())
+    .then(res => {
+      var at = res && Date.parse(res.headers.get('last-modified'))
+      if (!(Date.now() - at < RECENT_MS)) return net()
+      return res.json().then(json => (recent.at = at, json), net)
+    }, net)
     .then(json => {
       if (recent.done) return
       recent.done = true

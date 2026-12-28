@@ -539,6 +539,15 @@ async function main(){
     await ctx.close()
   })
 
+  test('repeat visit, month saved under a day ago: drawn from the save, not asked for', async () => {
+    var ctx = await context()
+    await prime(ctx)
+    var v = await visit(ctx, POST, 2000)
+    var asked = S.state.hits['/slinks/static-rss/generated/items-recent.json'] || 0
+    row('repeat visit, month saved today', {items: v.items, asked}, {notAsked: asked == 0, monthDrawn: v.items > fx.lists.fresh.length, endsFresh: v.fresh})
+    await ctx.close()
+  })
+
   test('back after days away: the days between the saved month and today show up', async () => {
     var ctx = await context()
     S.state.recentCut = 20
