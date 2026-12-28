@@ -593,8 +593,9 @@ function drawPosts(postSel){
       // responsive youtube embed
       rawHTMLSel.selectAll('iframe').at({width, height: width*9/16})
 
-      // open all links in a new tab
-      rawHTMLSel.selectAll('a').at({target: 'blank'})
+      // open all links in a new tab. 'blank' (no underscore) was one named tab every link reused,
+      // with a handle on this one (window.opener)
+      rawHTMLSel.selectAll('a').at({target: '_blank'})
 
       rawHTMLSel.selectAll('.subscription-widget-wrap,.button-wrapper').remove()
       // substack's zoom/restack buttons under every image

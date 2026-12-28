@@ -460,12 +460,13 @@ async function main(){
       var raw = body.querySelector('.raw-html')
       return {titles: sel.nodes().map(n => n.querySelector('.post-title span').textContent), untitledHeight: sel.nodes()[2].querySelector('.post-title').offsetHeight, ran: __ran,
         before, after: page(), kept: Array.from(raw.querySelectorAll('b, em, a[href^="https"], img, details, iframe, svg')).map(n => n.tagName.toLowerCase()).join(' '),
-        dead: raw.querySelectorAll('style, script, button, input').length, jsHrefs: raw.querySelectorAll('a[href*="script:"]').length}
+        dead: raw.querySelectorAll('style, script, button, input').length, jsHrefs: raw.querySelectorAll('a[href*="script:"]').length,
+        targets: [...new Set(Array.from(raw.querySelectorAll('a')).map(a => a.target))].join()}
     })
     row('post html: what the publisher wrote shows, and nothing in it runs or restyles the page', r,
       {tagNameShows: r.titles[0] == 'The <datasette-lite> Web Component & R&D …', titleMarkupIsText: r.titles[1] == 'a title <img src=x onerror="__ran++">',
         untitledShowsText: r.titles[2] == 'An untitled link post, so its text stands in' && r.untitledHeight > 30, nothingRan: r.ran == 0,
-        pageStyleUntouched: r.before == r.after, formattingKept: r.kept == 'b em a img details iframe svg', noDeadControls: r.dead == 0, noScriptLinks: r.jsHrefs == 0})
+        pageStyleUntouched: r.before == r.after, formattingKept: r.kept == 'b em a img details iframe svg', noDeadControls: r.dead == 0, noScriptLinks: r.jsHrefs == 0, newTabEach: r.targets == '_blank'})
     await ctx.close()
   })
 
