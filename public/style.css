@@ -116,6 +116,8 @@ h3{
   opacity: .4;
   white-space: nowrap;
 }
+/* a finger's height to tap (the line is 17px), taken back by the margins so nothing moves */
+.rss-status > *{ padding: 14px 0; margin-top: -14px; margin-bottom: -14px; }
 .rss-status span{ cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
 .rss-status a{ margin-left: auto; cursor: pointer; text-decoration: none; }
 .rss-status a + a{ margin-left: 0; }

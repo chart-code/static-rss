@@ -527,8 +527,10 @@ function drawPosts(postSel){
 
       var hrefPP = d.href.split('//')[1].replace('www.', '').replace('.html', '').split('/')[0]
       var headSel = sel.append('p').st({marginTop: 5, opacity: .4})
-      headSel.append('a').text(hrefPP).at({href: d.href, target: '_blank'})
-      headSel.append('a').text('>').at({href: '?feed=' + hrefPP}).st({marginLeft: '1em'})
+      // padded to a finger's size: inline, so the line doesn't move, and the '>' sits where its 1em
+      // margin put it
+      headSel.append('a').text(hrefPP).at({href: d.href, target: '_blank'}).st({padding: '12px 0'})
+      headSel.append('a').text('>').at({href: '?feed=' + hrefPP}).st({marginLeft: '6px', padding: '12px 10px'})
       // only set on feeds with more than one author whose posts don't name them (bin/parse.js)
       if (d.byline) headSel.append('span').text(d.byline).st({float: 'right'})
 
