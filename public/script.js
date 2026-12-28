@@ -126,7 +126,9 @@ function getJSON(path, bust, onNet, ms, wait = CACHE_WINS_MS){
   var net = fetchData(path, bust, ms)
   if (onNet) net.then(onNet, () => onNet(null))
   var cached = () => getCached(path)
-  var slow = new Promise(resolve => setTimeout(() => resolve(cached().catch(() => net.then(r => r.json))), wait))
+  // once the network has answered there is nothing to stand in for: the saved copy used to be
+  // read and parsed at the deadline anyway, a second parse of the list for nothing
+  var slow = new Promise(resolve => setTimeout(() => resolve(settled ? null : cached().catch(() => net.then(r => r.json))), wait))
   // a late answer isn't what's on screen, so it doesn't get to say how old the list is
   var settled = false
   var first = net.then(r => { if (!settled) stamp(path, r.res); return r.json })
