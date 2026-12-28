@@ -312,6 +312,31 @@ function keepScroll(fn){
   }
 }
 
+// A reload, a tab Android threw away, or back without the bfcache: the browser put the scroll
+// back before the list was drawn and landed short (y=1245 for y=20000, the top with no signal).
+// The row at the top of the screen is noted on the way out instead, and put back where it was
+// once it is drawn. An open post's title sticks at the top, so that is the line noted; the post
+// comes back shut. The reader's first scroll or tap, or the one putting it back, settles it
+history.scrollRestoration = 'manual'
+var LEFT_AT = 'rss-left-at' + location.search
+try { var leftAt = JSON.parse(sessionStorage.getItem(LEFT_AT)) } catch (e){}
+;['scroll', 'click'].forEach(type => addEventListener(type, () => leftAt = null, {once: true}))
+
+function saveLeftAt(){
+  // its row isn't drawn yet: what was noted stands
+  if (leftAt) return
+  var n = scrollY > 0 && d3.selectAll('.item').nodes().find(n => n.getBoundingClientRect().bottom > 0)
+  var top = n && n.querySelector('.post-title').getBoundingClientRect().top
+  try { sessionStorage.setItem(LEFT_AT, JSON.stringify(n ? [n.__data__.href, top] : null)) } catch (e){}
+}
+window.addEventListener('pagehide', saveLeftAt)
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveLeftAt() })
+
+function restoreLeftAt(){
+  var n = leftAt && d3.selectAll('.item').nodes().find(n => n.__data__.href == leftAt[0])
+  if (n) scrollBy(0, n.querySelector('.post-title').getBoundingClientRect().top - leftAt[1])
+}
+
 // within a day, posts from feeds that post more than once a day (bin/archive.js) go after the
 // rest, feed by feed in this order (feedName as in the data), newest first within a feed. A feed
 // that turns prolific later goes after these, newest first
@@ -382,6 +407,7 @@ Promise.all([
   drawn = true
   // the server's list landed while this was drawing, or was what got drawn
   if (pendingFresh){ mergeList(pendingFresh); pendingFresh = null }
+  restoreLeftAt()
   drawFooter()
   // after the list is on screen, never before it: the marks from other devices
   syncPull()
@@ -445,6 +471,7 @@ function loadRecent(){
       if (recent.done) return
       recent.done = true
       drawDays(json, d3.select('.items').selectAll('div.date').data().map(d => d.key))
+      restoreLeftAt()
       readSaved()
     }), () => {})
 }

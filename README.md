@@ -50,7 +50,10 @@ Every fetch that holds a flag has a deadline: 15s for the answer to start and, i
 with nothing arriving for the body (a body still coming in is let finish: the month list takes
 ~70s at 400 kbps), 12s in `sw.js` for the feed JSON, after which the worker hands over the saved
 copy. A fresh list is merged into the one on screen, not reloaded: new posts go in by date, open
-posts and read marks stay, and the row at the top of the screen stays put. The month list
+posts and read marks stay, and the row at the top of the screen stays put. A reload, a tab Android
+threw away or back without the bfcache comes back to the row that was at the top of the screen,
+at the same height (`rss-left-at` in `sessionStorage`, put back once that row is drawn: the
+browser's own restore runs before the list is there and lands short). The month list
 (`items-recent.json`, 3 MB) is drawn from the saved copy at once, and only asked for when that copy
 is more than a day old or missing: `items-today.json` reaches back two days, so a saved month under
 a day old only lacks posts dated before that which went in since. It is asked for again with a

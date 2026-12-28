@@ -724,6 +724,41 @@ async function main(){
     await ctx.close()
   })
 
+  // a reload (or a tab Android threw away, or back without the bfcache): the row at the top of the
+  // screen comes back where it was, from today's list or the month's, with signal or none. An open
+  // post's title was stuck at the top, and comes back there with the post shut
+  test('reading position after a reload', async () => {
+    var ctx = await context()
+    await prime(ctx, POST, 'fresh')
+    var page = (await visit(ctx, POST, 2000)).page
+    var all = fx.lists.fresh.length + fx.recent.length
+    var at = () => page.evaluate(() => {
+      var n = Array.from(document.querySelectorAll('.item')).find(n => n.getBoundingClientRect().bottom > 0)
+      return [n.__data__.href, Math.round(n.querySelector('.post-title').getBoundingClientRect().top), Math.round(scrollY)]
+    })
+    var res = {}
+    for (var [name, y, offline, open] of [['today', 1500], ['month', 8000], ['month, offline', 8000, true], ['post open', 1500, false, true], ['top', 0]]){
+      await page.evaluate(([y, open]) => {
+        scrollTo(0, y)
+        var n = open && Array.from(document.querySelectorAll('.item')).find(n => n.getBoundingClientRect().top > 300)
+        if (n){ n.querySelector('.post-title').click(); scrollBy(0, n.getBoundingClientRect().top + 30) }
+      }, [y, open])
+      await sleep(300)
+      var before = await at()
+      if (offline) await ctx.setOffline(true)
+      await page.reload({waitUntil: 'load'}).catch(() => {})
+      await page.waitForFunction(n => document.querySelectorAll('.item').length >= n, all, {timeout: 10e3}).catch(() => {})
+      await sleep(500)
+      res[name] = {before, after: await at()}
+      await ctx.setOffline(false)
+    }
+    var back = r => r.after[0] == r.before[0] && Math.abs(r.after[1] - r.before[1]) <= 1
+    row('reading position: back where it was after a reload', res,
+      {today: back(res.today), month: back(res.month), offline: back(res['month, offline']),
+        openPostTitleAtTop: back(res['post open']) && res['post open'].before[1] == 0, topStaysTop: res.top.after[2] == 0})
+    await ctx.close()
+  })
+
   test('standalone /slinks/static-rss/, stale cache, slow 2000', async () => {
     var ctx = await context()
     await prime(ctx, STANDALONE)
