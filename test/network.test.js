@@ -456,7 +456,8 @@ async function main(){
         {href: 'https://example.com/t4', feedName: 'probe', isoDate: at, title: 'a body', 'content:encoded': '<style>html{box-sizing:border-box}h1{color:red}</style>' +
           '<p><b>bold</b> <em>em</em> <a href="https://example.com/x">a link</a> <a href=" java\tscript:__ran++">js</a></p><img src=x onerror="__ran++">' +
           '<details open ontoggle="__ran++"><summary>s</summary>d</details><iframe srcdoc="<script>parent.__ran++</script>"></iframe>' +
-          '<svg><animate onbegin="__ran++" attributeName="x" dur="1s"/></svg><form><button>Accept cookies</button><input type=checkbox></form><script>__ran++</script>'},
+          '<svg><animate onbegin="__ran++" attributeName="x" dur="1s"/></svg><form><button>Accept cookies</button><input type=checkbox></form><script>__ran++</script>' +
+          '<button type=button><p>a prompt card</p></button><noscript><iframe src="/noscript-probe"></iframe></noscript><p>p<table><tr><td>t</td></tr></table>'},
       ]
       var page = () => getComputedStyle(document.documentElement).boxSizing + ' ' + getComputedStyle(document.querySelector('h1')).color
       var before = page()
@@ -469,12 +470,15 @@ async function main(){
       return {titles: sel.nodes().map(n => n.querySelector('.post-title span').textContent), untitledHeight: sel.nodes()[2].querySelector('.post-title').offsetHeight, ran: __ran,
         before, after: page(), kept: Array.from(raw.querySelectorAll('b, em, a[href^="https"], img, details, iframe, svg')).map(n => n.tagName.toLowerCase()).join(' '),
         dead: raw.querySelectorAll('style, script, button, input').length, jsHrefs: raw.querySelectorAll('a[href*="script:"]').length,
-        targets: [...new Set(Array.from(raw.querySelectorAll('a')).map(a => a.target))].join()}
+        targets: [...new Set(Array.from(raw.querySelectorAll('a')).map(a => a.target))].join(),
+        card: raw.textContent.includes('a prompt card'), noscripts: raw.querySelectorAll('noscript').length, tableInP: !!raw.querySelector('p table')}
     })
+    r.noscriptAsked = S.state.hits['/noscript-probe'] || 0
     row('post html: what the publisher wrote shows, and nothing in it runs or restyles the page', r,
       {tagNameShows: r.titles[0] == 'The <datasette-lite> Web Component & R&D …', titleMarkupIsText: r.titles[1] == 'a title <img src=x onerror="__ran++">',
         untitledShowsText: r.titles[2] == 'An untitled link post, so its text stands in' && r.untitledHeight > 30, nothingRan: r.ran == 0,
-        pageStyleUntouched: r.before == r.after, formattingKept: r.kept == 'b em a img details iframe svg', noDeadControls: r.dead == 0, noScriptLinks: r.jsHrefs == 0, newTabEach: r.targets == '_blank'})
+        pageStyleUntouched: r.before == r.after, formattingKept: r.kept == 'b em a img details iframe svg', noDeadControls: r.dead == 0, noScriptLinks: r.jsHrefs == 0, newTabEach: r.targets == '_blank',
+        buttonContentKept: r.card, noscriptNotLoaded: r.noscripts == 0 && r.noscriptAsked == 0, parsedAsThePage: !r.tableInP})
     await ctx.close()
   })
 

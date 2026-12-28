@@ -593,9 +593,15 @@ function drawPosts(postSel){
       // Charts' made every box on it border-box), its buttons and inputs sat there dead (cookie
       // banners, share buttons), and its inline handlers ran: an img's onerror fires the moment
       // innerHTML makes it, before anything could take it off. So it is parsed into an inert
-      // document, where nothing loads or runs, cleaned there and moved over
-      var doc = new DOMParser().parseFromString(contentStr, 'text/html')
-      doc.querySelectorAll('script, style, link, meta, base, object, embed, button, input, select, textarea').forEach(n => n.remove())
+      // document, where nothing loads or runs, cleaned there and moved over. In standards mode, as
+      // the page is: a quirks parse put a <table> inside an open <p>. With scripting off there, a
+      // <noscript>'s fallback iframe and images became real and loaded unseen (a poll.fm embed, a
+      // second copy of a chart), so it goes. A button can hold the post itself (openai's prompt
+      // cards and film tiles, a video's poster): that keeps what is in it, and the rest (share,
+      // copy-link, cookie and player buttons) go
+      var doc = new DOMParser().parseFromString('<!DOCTYPE html>' + contentStr, 'text/html')
+      doc.querySelectorAll('script, noscript, style, link, meta, base, object, embed, input, select, textarea').forEach(n => n.remove())
+      doc.querySelectorAll('button').forEach(n => n.querySelector('img, picture, video, p') ? n.replaceWith(...n.childNodes) : n.remove())
       doc.querySelectorAll('*').forEach(n => Array.from(n.attributes).forEach(a => {
         if (/^on|^srcdoc$/i.test(a.name) || /^javascript:/i.test(a.value.replace(/[\u0000-\u0020]/g, ''))) n.removeAttribute(a.name)
       }))
