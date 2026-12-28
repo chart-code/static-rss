@@ -61,11 +61,13 @@ async function fetchArticle(url){
   if (fs.existsSync(path)) return JSON.parse(fs.readFileSync(path, 'utf8'))
 
   var rv = {url}
+  // the 20s covers the body too, and is cleared however the fetch ends: cleared only once the
+  // headers were in, a page that stopped halfway held the hourly run up for good, and a fetch that
+  // failed at once (dns, refused) left the timer holding parse.js open for up to 20s
+  var controller = new AbortController()
+  var timer = setTimeout(() => controller.abort(), 20*1000)
   try {
-    var controller = new AbortController()
-    var timer = setTimeout(() => controller.abort(), 20*1000)
     var res = await fetch(url, {headers: {'User-Agent': UA}, signal: controller.signal})
-    clearTimeout(timer)
     rv.status = res.status
     // an error page is not an article: alwaysFetchRegex skips the 'longer than the feed' check
     // below, so quanta's occasional 404 would otherwise replace the feed summary with its 404 page
@@ -121,6 +123,7 @@ async function fetchArticle(url){
   } catch (e){ 
     rv.error = '' + e 
   }
+  clearTimeout(timer)
 
   // only a completed fetch is cached: a timeout or a 5xx is retried by the next run rather than
   // frozen in. A page that simply yielded no article text still caches, so it isn't refetched hourly
