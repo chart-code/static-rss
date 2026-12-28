@@ -63,6 +63,10 @@ function stamp(path, res){
 // network first; sw.js keeps a copy of generated/*.json, so the list renders with no signal.
 // The worker isn't controlling the page on a first visit, so also give up on a dead-slow network
 // after 5s and look in the cache directly
+// On the first load the 400ms count from the tap, not from when this script got going: sw.js
+// spends up to 300ms of the same budget racing the page and its scripts, and the two waits one
+// after the other were most of a second of blank screen on a train. The saved list is on screen
+// ~400ms after the navigation however the network is behaving (test/network.test.js "train:")
 var CACHE_WINS_MS = 400
 
 // Underground a connection can accept a request and never answer. Anything that shows
@@ -108,11 +112,11 @@ function fetchData(path, bust, ms = FETCH_MS){
 // Network first, with the saved copy standing in. Underground the phone holds a connection that
 // accepts the request and never answers, so the saved copy goes out after CACHE_WINS_MS rather
 // than a stare at nothing. onNet gets the network's answer, saved copy or not, whenever it lands.
-function getJSON(path, bust, onNet, ms){
+function getJSON(path, bust, onNet, ms, wait = CACHE_WINS_MS){
   var net = fetchData(path, bust, ms)
   if (onNet) net.then(onNet, () => onNet(null))
   var cached = () => getCached(path)
-  var slow = new Promise(resolve => setTimeout(() => resolve(cached().catch(() => net.then(r => r.json))), CACHE_WINS_MS))
+  var slow = new Promise(resolve => setTimeout(() => resolve(cached().catch(() => net.then(r => r.json))), wait))
   // a late answer isn't what's on screen, so it doesn't get to say how old the list is
   var settled = false
   var first = net.then(r => { if (!settled) stamp(path, r.res); return r.json })
@@ -337,8 +341,8 @@ var name2icons = {}
 refresh.busy = true
 Promise.all([
   // the first ask is the first try of the backoff above: one request at a time
-  getJSON(itemURL, true, settled),
-  getJSON('favicons').catch(() => []),
+  getJSON(itemURL, true, settled, FETCH_MS, Math.max(0, CACHE_WINS_MS - performance.now())),
+  getJSON('favicons', false, null, FETCH_MS, Math.max(0, CACHE_WINS_MS - performance.now())).catch(() => []),
 ]).then(res => {
 
   window.items = _.sortBy(res[0], d => d.isoDate).reverse()

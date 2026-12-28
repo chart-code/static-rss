@@ -32,7 +32,14 @@ The live feed list is the google sheet (`STATIC_RSS_CSV_URL`); `feeds.csv` is a 
 `public/sw.js` caches the page, `script.js`/`style.css`/`d3_.js` and the `generated/*.json` it has
 fetched, so the list (and any long post opened once) still renders with no signal. Cache-first for
 the app shell and for `generated/longposts/` — a long post's file never changes, so one opened
-before opens again with no network wait; network-first for the hourly feed JSON. Caches are named
+before opens again with no network wait; network-first for the hourly feed JSON. The google fonts
+stylesheets (style.css's `@import` and the blog template's) are render blocking, so `sw.js` saves
+them and their font files as they come in and answers from the save. One budget covers a load: the
+worker races the network for 300ms from the navigation for the page and its scripts (the whole
+body, so a trickle loses), and the page reads its saved list 400ms after the navigation, so on a
+device that has opened the app before the saved list is up in ~400ms whether the network is slow,
+hung, trickling, down, erroring or a captive portal (whose 200 login pages are never saved as the
+app or the list). Caches are named
 after the app folder so `/slinks/static-rss/`, `/slinks/nyc-feed/` and other apps on the origin
 don't collide.
 

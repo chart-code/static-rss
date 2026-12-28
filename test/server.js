@@ -11,6 +11,8 @@
 //   hang     accept the request and never answer (a phone underground)
 //   down     drop the connection
 //   500      an error page
+//   trickle  headers at once, then the body at about 20 KB/s
+//   portal   a captive portal: 200 with an HTML login page for every request, the JSON included
 //
 // /static-rss-state/read stands in for nginx + server/readstate.js, with its own mode in
 // state.sync.mode: 'signedout' (the 401 JSON nginx answers with no cookie; the default, as for
@@ -28,6 +30,8 @@ var path = require('path')
 
 var PUBLIC = path.join(__dirname, '../public')
 var TYPES = {'.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json'}
+
+var PORTAL = '<!DOCTYPE html><title>Train WiFi</title><h1>Welcome aboard</h1><form><button>Connect</button></form>'
 
 function start({port, lists, recent, favicons}){
   var state = {
@@ -115,12 +119,21 @@ function start({port, lists, recent, favicons}){
     if (mode == 'hang') return state.hung.push(res)
     var send = () => {
       if (mode == '500'){ res.writeHead(500, {'Content-Type': 'text/html'}); return res.end('<h1>502 bad gateway</h1>') }
+      if (mode == 'portal'){ res.writeHead(200, {'Content-Type': 'text/html'}); return res.end(PORTAL) }
       var hit = body(url)
       if (!hit){ res.writeHead(404); return res.end() }
       var headers = {'Content-Type': hit[1], 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/'}
       if (hit[2]) headers['Last-Modified'] = new Date(hit[2]).toUTCString()
       res.writeHead(200, headers)
-      res.end(hit[0])
+      if (mode != 'trickle') return res.end(hit[0])
+      var buf = Buffer.from(hit[0]), at = 0
+      state.hung.push(res)
+      var drip = () => {
+        if (res.destroyed || res.writableEnded) return
+        res.write(buf.slice(at, at += 2048))
+        at < buf.length ? setTimeout(drip, 100) : res.end()
+      }
+      drip()
     }
     mode == 'slow' ? setTimeout(send, ms) : send()
   })

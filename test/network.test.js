@@ -268,18 +268,98 @@ async function main(){
       S.set('shell', mode, ms)
       S.set('data', mode, ms)
       var v = await visit(ctx, POST, 5000)
-      // the floor on a hung connection: sw.js's 1s race for the page, then the page's 400ms wait
-      // before it reads the saved list, then drawing
+      // the floor on a hung connection: the page's 400ms from the navigation (sw.js's 300ms race
+      // for the page and its scripts comes out of the same budget), then drawing
       row(`repeat visit, shell+data ${mode}${ms ? ' ' + ms : ''}`, {firstText: v.firstText, firstItem: v.firstItem, items: v.items},
-        {paintsBy1600: v.firstItem != null && v.firstItem < 1600, renders: v.items > 0})
+        {paintsBy600: v.firstItem != null && v.firstItem < 600, renders: v.items > 0})
       await ctx.close()
     }))(mode, ms)
   }
 
-  // Not this repo's to fix, so it never fails the run: the blog template's google fonts
-  // stylesheet is render blocking and cross-origin, so the worker can't answer it, and on a
-  // connection where it hangs too the post stays blank until the browser gives up on it.
-  test('info: blog post with google fonts hung too', async () => {
+  // The train: a device that has opened the app before, against every way a bad connection goes
+  // wrong. paint is the page's own clock (performance.now, so from the start of the navigation)
+  // when the first row went in, the navigation request, script.js/style.css/d3_.js, the feed
+  // JSON and the google fonts stylesheets (the blog template's and style.css's @import) all
+  // misbehaving the same way. onLine false while the network works is an init script lying in
+  // the page; onLine true while it is dead is what headless Chrome reports in the hang and down rows.
+  var PAINT_MS = 500
+  var portalHit = null
+  async function trainContext(mode, ms){
+    var ctx = await browser.newContext()
+    var live = {mode: 'normal'}
+    await ctx.route(/^https?:\/\/(?!localhost)/, async r => {
+      var url = r.request().url()
+      if (!/fonts\.(googleapis|gstatic)\.com/.test(url)) return r.abort()
+      var m = live.mode
+      if (m == 'hang') return
+      if (m == 'down') return r.abort('connectionrefused')
+      if (m == 'slow' || m == 'trickle') await sleep(m == 'slow' ? ms : 4000)
+      if (m == '500') return r.fulfill({status: 500, contentType: 'text/html', body: 'err'}).catch(() => {})
+      if (m == 'portal') return r.fulfill({status: 200, contentType: 'text/html', body: '<h1>Welcome aboard</h1>'}).catch(() => {})
+      var css = /googleapis/.test(url)
+      r.fulfill({status: 200, contentType: css ? 'text/css' : 'font/woff2', headers: {'access-control-allow-origin': '*'}, body: css ? '/* fonts */' : ''}).catch(() => {})
+    })
+    await ctx.addInitScript(() => {
+      new MutationObserver((_, obs) => {
+        if (!document.querySelector('.item')) return
+        window.__paint = performance.now()
+        obs.disconnect()
+      }).observe(document, {childList: true, subtree: true})
+    })
+    return {ctx, live, go(){ live.mode = mode }}
+  }
+  for (var [mode, ms, url] of [['normal', 0], ['slow', 3000], ['hang', 0], ['hang', 0, 'standalone'], ['trickle', 0], ['down', 0], ['500', 0], ['portal', 0], ['onLine false', 0]]){
+    ;((mode, ms, url) => {
+      var name = `train: warm, ${mode}${ms ? ' ' + ms : ''}${url ? ', ' + url : ''}`
+      test(name, async () => {
+        var {ctx, live, go} = await trainContext(mode == 'onLine false' ? 'normal' : mode, ms)
+        var target = url ? STANDALONE : POST
+        await prime(ctx, target, 'stale')
+        if (mode == 'onLine false') await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', {get: () => false}))
+        else { S.set('shell', mode, ms); S.set('data', mode, ms) }
+        go()
+        var v = await visit(ctx, target, mode == 'normal' || mode == 'onLine false' ? 3000 : 5000)
+        var paint = await v.page.evaluate(() => window.__paint == null ? null : Math.round(window.__paint)).catch(() => null)
+        var works = mode == 'normal' || mode == 'onLine false' || mode == 'slow'
+        // the saved shell is still the app's after the network answered with something else
+        S.reset()
+        live.mode = 'normal'
+        var shell = await v.page.evaluate(() => caches.keys().then(async keys => {
+          var out = {}
+          for (var k of keys.filter(k => k.includes(' shell-'))){
+            var c = await caches.open(k)
+            for (var req of await c.keys()) out[new URL(req.url).pathname] = (await (await c.match(req)).text()).slice(0, 200)
+          }
+          return out
+        })).catch(() => ({}))
+        var clean = Object.keys(shell).length > 0 && Object.values(shell).every(t => !/Welcome aboard|bad gateway/.test(t))
+        await v.page.close()
+        var after = await visit(ctx, target, 2500)
+        row(name, {paint, firstItem: v.firstItem, items: v.items, footer: v.footer, after: {items: after.items, fresh: after.fresh}},
+          Object.assign({paintsBy500: paint != null && paint < PAINT_MS, renders: v.items > 0, shellClean: clean, nextLoadFresh: after.fresh},
+            // honest either way: a trickle can finish inside the window
+            {footerHonest: /· fresh ·/.test(v.footer) == v.fresh && /· cached ·/.test(v.footer) == !v.fresh, saysAge: /list \d+[hm] ago/.test(v.footer)},
+            works ? {endsFresh: v.fresh} : mode == 'trickle' ? {} : {staysCached: !v.fresh}))
+        await ctx.close()
+      })
+    })(mode, ms, url)
+  }
+
+  test('train: cold, offline', async () => {
+    var ctx = await context()
+    await ctx.setOffline(true)
+    var page = await ctx.newPage()
+    var t0 = Date.now()
+    var err = await page.goto(POST, {timeout: 10e3}).then(() => null, e => e.message.split('\n')[0])
+    var ms = Date.now() - t0
+    row('train: cold, offline — the browser says so at once', {ms, err}, {fails: !!err && /INTERNET_DISCONNECTED/.test(err), fast: ms < 1000})
+    await ctx.close()
+  })
+
+  // The blog template's google fonts stylesheet is render blocking and cross-origin, and used to
+  // leave the post blank until the browser gave up on it. sw.js answers it now, and with nothing
+  // saved (the fonts were refused on the first visit) it gets the rest of the load's budget
+  test('blog post with google fonts hung too, none saved', async () => {
     var ctx = await browser.newContext()
     var hangFonts = false
     await ctx.route(/^https?:\/\/(?!localhost)/, r => { if (!hangFonts || !/fonts\.googleapis/.test(r.request().url())) r.abort() })
@@ -288,7 +368,7 @@ async function main(){
     S.set('shell', 'hang')
     S.set('data', 'hang')
     var v = await visit(ctx, POST, 6000)
-    row('info: blog post, everything hung incl. google fonts', {firstItem: v.firstItem, items: v.items}, {})
+    row('blog post, everything hung incl. google fonts, none saved', {firstItem: v.firstItem, items: v.items}, {paintsBy600: v.firstItem != null && v.firstItem < 600})
     await ctx.close()
   })
 
