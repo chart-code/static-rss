@@ -192,12 +192,15 @@ async function main(){
     if (!shown.includes(author)) d.byline = author
   })
 
-  // long posts are saved to their own file and fetched on click
+  // long posts are saved to their own file and fetched on click. Only a changed one is written:
+  // rewriting all ~800 (70 MB) every hour gave each a new ETag, so the reader's worker fetched a
+  // post opened before whole again, rather than a 304, every time it was opened
   items.forEach(d => {
     'content content:encoded'.split(' ').forEach(str => {
       if (d[str] && d[str].length > 40000){
         d.longPost = sanitize(d.href || d.title).slice(-150)
-        fs.writeFileSync(longpostdir + d.longPost + '.json', JSON.stringify([{html: d[str]}]))
+        var path = longpostdir + d.longPost + '.json', json = JSON.stringify([{html: d[str]}])
+        if (!fs.existsSync(path) || fs.readFileSync(path, 'utf8') != json) fs.writeFileSync(path, json)
         d[str] = ''
       }
     })
