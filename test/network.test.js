@@ -1,5 +1,6 @@
 // node test/network.test.js — the page and its service worker against a network that is slow,
-// hung, down or broken, in headless Chromium. Every row is measured, not eyeballed.
+// hung, down or broken, in headless Chrome for Testing on the GPU. Every row is measured, not
+// eyeballed.
 //
 //   RSS_DATA=dir   a copy of generated/ (items-today.json, items-recent.json, favicons.json) to
 //                  test against; without it a synthetic list stands in
@@ -60,7 +61,9 @@ async function main(){
   var POST = S.url('/static-rss/')
   var STANDALONE = S.url('/slinks/static-rss/')
   var SHELL_NAME = fs.readFileSync(path.join(__dirname, '../public/sw.js'), 'utf8').match(/shell-v\d+/)[0]
-  var browser = await chromium.launch({headless: true})
+  // headless: true on its own is chromium-headless-shell, a different renderer from the Chrome
+  // the page runs in, and the paint rows time the renderer
+  var browser = await chromium.launch({channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']})
   var results = []
   var failed = 0
 
