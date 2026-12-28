@@ -52,6 +52,7 @@ function start({port, lists, recent, favicons}){
   function post(app){
     var base = `http://localhost:${port}/slinks/${app}/`
     return `<!DOCTYPE html><html><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
 <link rel='stylesheet' href='/style.css'>
 <link href='https://fonts.googleapis.com/css?family=Roboto+Slab:400,700|Roboto:700,500' rel='stylesheet' type='text/css'>
 <link rel='stylesheet' href='${base}style.css'></head><body>
