@@ -724,10 +724,10 @@ async function main(){
   test('?feed= page', async () => {
     var ctx = await context()
     await prime(ctx, POST, 'fresh')
-    var asked = 0
-    await ctx.route(/\/generated\/feeds\/example\.com\.json/, r => { asked++; r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(fx.lists.fresh.slice(0, 30))}) })
+    var asked = 0, served = fx.lists.fresh.slice(0, 30)
+    await ctx.route(/\/generated\/feeds\/example\.com\.json/, r => { asked++; r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(served)}) })
     var v = await visit(ctx, POST + '?feed=example.com', 2500)
-    row('?feed= page: its file is asked for once', {asked, items: v.items}, {askedOnce: asked == 1, drawn: v.items == 30})
+    row('?feed= page: its file is asked for once', {asked, items: v.items}, {askedOnce: asked == 1, drawn: v.items == served.length})
     await ctx.close()
   })
 
