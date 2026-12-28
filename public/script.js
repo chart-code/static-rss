@@ -970,6 +970,10 @@ function drawCount(){
   // still asking (see "keeping the list fresh")
   str += ' · ' + (listFresh ? 'fresh' : 'cached')
   str += ' · ' + (listAt ? 'list ' + relTime(listAt) : 'list age unknown')
+  // nothing at all when sync is off: signed-out visitors see the line they always saw. A lapsed
+  // sign-in is said before the rest: at the end of the line a phone cut it to "signe…"
+  var waiting = (sync.on || sync.lapsed) && Object.keys(readQueue()).length + readLog().length
+  if (sync.lapsed) str += ' · signed out' + (waiting ? ', ' + waiting + ' to sync' : '')
   if (checking) str += ' · checking…'
   else if (checkFailed) str += ' · no answer'
   else if (netOk === false && !listFresh) str += ' · offline'
@@ -977,11 +981,7 @@ function drawCount(){
     var longs = rows.filter(d => d.longPost)
     if (longs.length) str += ' · ' + longs.filter(d => savedSet.has(dataURL('longposts/' + d.longPost))).length + '/' + longs.length + ' saved'
   }
-  // nothing at all when sync is off: signed-out visitors see the line they always saw
-  if (sync.on || sync.lapsed){
-    var waiting = Object.keys(readQueue()).length + readLog().length
-    str += sync.lapsed ? ' · signed out' + (waiting ? ', ' + waiting + ' to sync' : '') : waiting ? ' · ' + waiting + ' to sync' : ' · synced'
-  }
+  if (sync.on) str += waiting ? ' · ' + waiting + ' to sync' : ' · synced'
   countSel.text(str)
 }
 
