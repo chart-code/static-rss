@@ -539,6 +539,31 @@ async function main(){
     await ctx.close()
   })
 
+  // the body's deadline starts over with every chunk: one still arriving is let finish, one that
+  // has stopped is dropped. BODY_MS is shortened here so the row doesn't take a minute
+  test('body: a trickle finishes, a stall is dropped', async () => {
+    var ctx = await context()
+    await prime(ctx, POST, 'fresh')
+    var v = await visit(ctx, POST, 2000)
+    var tap = async (mode, ms, wait) => {
+      S.set('data', mode)
+      await v.page.evaluate(ms => BODY_MS = ms, ms)
+      await v.page.click('.rss-status span')
+      await sleep(wait)
+      return v.page.textContent('.rss-status span')
+    }
+    // the list at 20 KB/s (1s of body, 11s with RSS_DATA) against a 500ms window
+    var trickle = await tap('trickle', 500, 500)
+    for (var t = 0; t < 30 && /checking/.test(trickle); t++){ await sleep(500); trickle = await v.page.textContent('.rss-status span') }
+    var during = await tap('stall', 1500, 700)
+    await sleep(2000)
+    var stalled = await v.page.textContent('.rss-status span')
+    S.reset()
+    row('body: a trickle finishes, a stall is dropped', {trickle, during, stalled},
+      {trickleFinishes: !/no answer|checking/.test(trickle), waitsWhileArriving: /checking/.test(during), stallDropped: /no answer/.test(stalled)})
+    await ctx.close()
+  })
+
   test('repeat visit, month saved under a day ago: drawn from the save, not asked for', async () => {
     var ctx = await context()
     await prime(ctx)

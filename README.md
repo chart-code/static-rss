@@ -46,10 +46,11 @@ don't collide.
 On a flaky connection (a train) the saved list is drawn first and the page keeps asking for the
 real one until the server answers: on a backoff (1s, 2s, 4s … every 30s) while the tab is
 visible, at once on `online` and on becoming visible, never while hidden, one request at a time.
-Every fetch that holds a flag has a deadline: 15s for the answer to start and 60s for the body in
-the page, 12s in `sw.js` for the feed JSON, after which the worker hands over the saved copy. A
-fresh list is merged into the one on screen, not reloaded: new posts go in by date, open posts
-and read marks stay, and the row at the top of the screen stays put. The month list
+Every fetch that holds a flag has a deadline: 15s for the answer to start and, in the page, 30s
+with nothing arriving for the body (a body still coming in is let finish: the month list takes
+~70s at 400 kbps), 12s in `sw.js` for the feed JSON, after which the worker hands over the saved
+copy. A fresh list is merged into the one on screen, not reloaded: new posts go in by date, open
+posts and read marks stay, and the row at the top of the screen stays put. The month list
 (`items-recent.json`, 3 MB) is drawn from the saved copy at once, and only asked for when that copy
 is more than a day old or missing: `items-today.json` reaches back two days, so a saved month under
 a day old only lacks posts dated before that which went in since. It is asked for again with a

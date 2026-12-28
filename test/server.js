@@ -12,6 +12,7 @@
 //   down     drop the connection
 //   500      an error page
 //   trickle  headers at once, then the body at about 20 KB/s
+//   stall    headers and the first 2 KB of the body at once, then nothing (the signal gone mid-body)
 //   portal   a captive portal: 200 with an HTML login page for every request, the JSON included
 //
 // /static-rss-state/read stands in for nginx + server/readstate.js, with its own mode in
@@ -125,6 +126,7 @@ function start({port, lists, recent, favicons}){
       var headers = {'Content-Type': hit[1], 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/'}
       if (hit[2]) headers['Last-Modified'] = new Date(hit[2]).toUTCString()
       res.writeHead(200, headers)
+      if (mode == 'stall'){ res.write(Buffer.from(hit[0]).slice(0, 2048)); return state.hung.push(res) }
       if (mode != 'trickle') return res.end(hit[0])
       var buf = Buffer.from(hit[0]), at = 0
       state.hung.push(res)

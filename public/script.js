@@ -72,10 +72,13 @@ var CACHE_WINS_MS = 400
 // Underground a connection can accept a request and never answer. Anything that shows
 // "loading…" or "checking…" while it waits gets a deadline, or that word stays up for good.
 var FETCH_MS = 15e3
-// The deadline above is for the answer to start. The list is ~800 KB, which on a train can take
-// a while to arrive and can also stop arriving halfway, so reading the body gets its own, longer
-// one — without it res.json() can wait forever just the same.
-var BODY_MS = 60e3
+// The deadline above is for the answer to start. The month list is 3 MB, about 70s at a train's
+// 400 kbps, and a body can also stop arriving halfway, so reading it gets its own deadline, which
+// starts over with every chunk that comes in: a body still arriving is let finish (asking again
+// would start it over from nothing), one that has had nothing for BODY_MS is dropped. Without it
+// res.json() can wait forever just the same. A fixed 60s for the whole body dropped the month list
+// 5s short of its end every time, so back after days away the days between never showed.
+var BODY_MS = 30e3
 function fetchBy(url, ms, opts){
   var ctrl = window.AbortController ? new AbortController() : null
   var timer
@@ -88,12 +91,19 @@ function fetchBy(url, ms, opts){
 }
 
 function jsonBy(res, ms = BODY_MS){
-  var timer
-  var late = new Promise((resolve, reject) => timer = setTimeout(() => {
-    if (res.abort) res.abort()
-    reject(new Error('timeout'))
-  }, ms))
-  return Promise.race([res.json(), late])
+  var timer, fail
+  var late = new Promise((resolve, reject) => fail = reject)
+  var wait = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      if (res.abort) res.abort()
+      fail(new Error('timeout'))
+    }, ms)
+  }
+  wait()
+  var body = res.body && window.TransformStream ?
+    new Response(res.body.pipeThrough(new TransformStream({transform: (chunk, c) => { wait(); c.enqueue(chunk) }}))) : res
+  return Promise.race([body.json(), late])
     .then(json => { clearTimeout(timer); return json }, err => { clearTimeout(timer); throw err })
 }
 
