@@ -856,7 +856,7 @@ var LOG_MAX = 5000
 var logCur = null
 var logResume = null      // the post open when the tab went hidden
 // the Boox is an old Android WebView (Chrome/111), the Pixel a current Chrome
-var logDevice = /Android/.test(navigator.userAgent) && +(navigator.userAgent.match(/Chrome\/(\d+)/) || [0, 999])[1] < 120 ? 'eink' :
+var logDevice = /Android/.test(navigator.userAgent) && +(navigator.userAgent.match(/Chrome\/(\d+)/) || [0, 999])[1] < 125 ? 'eink' :
   /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 'phone' : 'desktop'
 
 function readLog(){

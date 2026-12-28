@@ -124,7 +124,7 @@ back starts a new event. Scroll is a passive listener, measured at most every 25
 - One JSON line per event in `~/static-rss-state/log.jsonl` (600):
   `{"id":"mwx3ewv2-eiv63lep","at":"2026-11-26T05:09:23.294Z","href":"https://…","feed":"simonwillison","title":"…","maxScroll":0.66,"seconds":42,"device":"phone"}`.
   `maxScroll` is how far down the post body the bottom of the screen got (0-1), `seconds` the time
-  open with the tab visible, `device` `phone`, `eink` (Android Chrome < 120, the Boox) or `desktop`,
+  open with the tab visible, `device` `phone`, `eink` (Android Chrome < 125, the Boox) or `desktop`,
   `title` at most 120 characters.
 - `POST /static-rss-state/log` `{log: [event]}` appends the valid ones it hasn't seen (the page
   makes the id, so a resend after a lost answer adds nothing) and answers `{ok, n}` with the
