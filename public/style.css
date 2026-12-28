@@ -10,7 +10,6 @@ html{
   background-color: #111;
   color-scheme: dark;
   color: #fff;
-  margin: 0px;
   margin: 0px auto;
   max-width: 700px;
 }
@@ -23,18 +22,6 @@ body{
   line-height: 1.5;
   font-weight: 300;
 }
-
-@media only screen and (max-width: 700px){
-  .item{
-    border-left: 0px solid #000 !important;
-    border-right: 0px solid #000 !important;
-    /*background: red;*/
-  }
-  body{
-    /*background: red;*/
-  }
-} 
-
 
 a {
   color: inherit;
@@ -77,10 +64,6 @@ h3{
   position: absolute;
   left: 10px;
   top: 13px;
-}
-
-.post-title .icon{
-  /*background: #fff;*/
 }
 
 .post-title span{

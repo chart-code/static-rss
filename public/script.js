@@ -1,44 +1,27 @@
 console.clear()
 
-window.params = (() => {
-  var url = new URL(window.location)
-  var searchParams = new URLSearchParams(url.search)
-
-  var rv = {}
-
-  rv.get = key => {
-    return searchParams.get(key)
-  }
-
-  rv.set = (key, value) => {
-    searchParams.set(key, value)
-
-    url.search = searchParams.toString()
-    history.replaceState(null, '', url)
-  }
-
-  return rv
-})()
+var params = new URLSearchParams(location.search)
 
 var itemURL = 'items-today'
 if (params.get('date')) itemURL = 'dates/' + params.get('date')
 if (params.get('feed')) itemURL = 'feeds/' + params.get('feed')
-  
 
 function dataURL(path){
   return new URL(window.datapath + 'generated/' + path + '.json', location.href).href
 }
 
 // straight from the cache sw.js filled, no network. Keys match sw.js: absolute url, no query
-// string. caches is missing outside a secure context
-// same name sw.js uses (see APP_PATH/PREFIX below, which run later in the file)
-var DATA_CACHE_NAME = 'static-rss ' + new URL(window.datapath || './', location.href).pathname + ' data'
+// string. caches is missing outside a secure context. The names are sw.js's, after the app's own
+// path, so no other app on the origin shares them
+var APP_PATH = new URL(window.datapath || './', location.href).pathname
+var PREFIX = 'static-rss ' + APP_PATH + ' '
+var DATA_CACHE = PREFIX + 'data'
 
 // A first visit has no worker in control, so nothing it fetches gets saved and the next load
 // has nothing to fall back on. Store the list as it arrives.
 function putData(path, res){
   if (!window.caches || !res || !res.ok) return
-  caches.open(DATA_CACHE_NAME).then(c => c.put(dataURL(path), res)).catch(() => {})
+  caches.open(DATA_CACHE).then(c => c.put(dataURL(path), res)).catch(() => {})
 }
 
 function swControlled(){
@@ -387,13 +370,6 @@ Promise.all([
 
   favicons.forEach(d => {
     if (!d.favicon || !d.favicon.icons) return d.img = {}
-
-    d.img = _.sortBy(d.favicon.icons, d => {
-      if (d.src.includes('svg')) return 10000
-      if (d.src.includes('apple')) return 1000
-      if (d.sizes) return +d.sizes.split('x')[0]
-    }).reverse()[0] || {}
-
     d.img = d.favicon.icons.filter(d => d.src.includes('png')).slice(-1)[0] || d.favicon.icons[0] || {}
   })
   name2icons = Object.fromEntries(favicons.map(d => [d.feedName, d.img]))
@@ -660,8 +636,6 @@ function drawPosts(postSel){
       syncQueue(d.href, openedAt)
       logStart(d, this)
     })
-
-  // titleSel.each(function(d){ d3.select(this).on('click').call(this, d) })
 
   titleSel.append('img.icon')
     .at({src: d => name2icons[d.feedName]?.src, width: 20})
@@ -930,9 +904,6 @@ window.addEventListener('pagehide', logEnd)
 // only this app's worker and caches: /reader/, /nyc-feed/ and every sketch share this origin,
 // and taking theirs would break them offline. The caches carry the app's own path (sw.js), and
 // the registration asked for is the one whose scope covers this page.
-var APP_PATH = new URL(window.datapath || './', location.href).pathname
-var PREFIX = 'static-rss ' + APP_PATH + ' '
-var DATA_CACHE = PREFIX + 'data'
 
 var countSel = null
 var verSel = null
