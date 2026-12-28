@@ -31,6 +31,11 @@ function fixtures(){
     today = read('items-today.json')
     recent = read('items-recent.json')
     favicons = read('favicons.json')
+    // the real month list repeats items-today's days, and a feed that reuses an href has it more
+    // than once: one row per href and none of items-today's, as in the synthetic list, so the
+    // fresh list's newest posts only ever come with the fresh list, and row counts add up
+    var seen = new Set(today.map(d => d.href))
+    recent = recent.filter(d => !seen.has(d.href) && seen.add(d.href))
   } else {
     var now = Date.now()
     today = Array.from({length: 120}, (_, i) => ({
@@ -586,7 +591,9 @@ async function main(){
     var ctx = await context()
     await prime(ctx, POST, 'fresh')
     var v = await visit(ctx, POST, 2500)
-    var saved = (v.footer.match(/(\d+)\/(\d+) saved/) || []).slice(1).map(Number)
+    // a real month has ~180 long posts, three at a time: wait for the count to settle
+    await v.page.waitForFunction(() => /(\d+)\/\1 saved/.test(document.querySelector('.rss-status span').textContent), null, {timeout: 30e3}).catch(() => {})
+    var saved = ((await v.page.textContent('.rss-status span')).match(/(\d+)\/(\d+) saved/) || []).slice(1).map(Number)
     await v.page.close()
     S.reset()
     S.set('data', 'down')
@@ -608,7 +615,7 @@ async function main(){
     var none = await w.page.evaluate(() => savedSet.size)
     S.reset()
     await w.page.evaluate(() => window.dispatchEvent(new Event('online')))
-    await sleep(2000)
+    await w.page.waitForFunction(n => savedSet.size >= n, saved[1], {timeout: 30e3}).catch(() => {})
     var after = await w.page.evaluate(() => savedSet.size)
     row('long posts: saved in the background', {saved, text: text.slice(0, 30), none, after},
       {all: saved[0] > 0 && saved[0] == saved[1], readsOffline: /long post/.test(text), noneWhileDown: none == 0, resumes: after == saved[1]})
@@ -807,7 +814,7 @@ async function main(){
     var navs = navCounter(page)
     var cachedFooter = v.footer
     // reading: a post open, scrolled down the list
-    var opened = fx.lists.stale.find((d, i) => i > 25 && d['content:encoded']).href
+    var opened = fx.lists.stale.concat(fx.recent).find((d, i) => i > 25 && d['content:encoded']).href
     await openPost(page, opened)
     await page.evaluate(() => scrollTo(0, 1500))
     await sleep(200)
