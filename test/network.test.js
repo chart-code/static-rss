@@ -432,6 +432,31 @@ async function main(){
     await ctx.close()
   })
 
+  // a post's title and body are the publisher's html: what shows has to be what they wrote, and
+  // nothing in them gets to run or restyle the page. Probes drawn by the page's own drawPosts
+  test('post html: titles and bodies', async () => {
+    var ctx = await context()
+    await prime(ctx, POST, 'fresh')
+    var v = await visit(ctx, POST, 2000)
+    var r = await v.page.evaluate(async () => {
+      window.__ran = 0
+      var at = new Date().toISOString()
+      var probes = [
+        {href: 'https://example.com/t1', feedName: 'probe', isoDate: at, title: 'The <datasette-lite> Web Component &amp; R&amp;D &hellip;'},
+        {href: 'https://example.com/t2', feedName: 'probe', isoDate: at, title: 'a title <img src=x onerror="__ran++">'},
+        {href: 'https://example.com/t3', feedName: 'probe', isoDate: at, contentSnippet: 'An untitled link post, so its text stands in'},
+      ]
+      var sel = d3.select('.items').insert('div.date', ':first-child').datum([]).appendMany('div.item', probes)
+      drawPosts(sel)
+      await new Promise(r => setTimeout(r, 300))
+      return {titles: sel.nodes().map(n => n.querySelector('.post-title span').textContent), untitledHeight: sel.nodes()[2].querySelector('.post-title').offsetHeight, ran: __ran}
+    })
+    row('post html: what the publisher wrote shows, and nothing in it runs or restyles the page', r,
+      {tagNameShows: r.titles[0] == 'The <datasette-lite> Web Component & R&D …', titleMarkupIsText: r.titles[1] == 'a title <img src=x onerror="__ran++">',
+        untitledShowsText: r.titles[2] == 'An untitled link post, so its text stands in' && r.untitledHeight > 30, nothingRan: r.ran == 0})
+    await ctx.close()
+  })
+
   // a deploy's worker installing while a portal answers the app's files with its login page: the
   // install fails and the saved app stays, rather than the login page becoming the app
   test('deploy installed through a captive portal', async () => {

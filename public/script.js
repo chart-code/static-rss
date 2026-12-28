@@ -622,11 +622,17 @@ function drawPosts(postSel){
   titleSel.append('img.icon')
     .at({src: d => name2icons[d.feedName]?.src, width: 20})
     .on('error', function(d){ d3.select(this).st({opacity: 0})})
-  titleSel.append('span').html(d => d.title)
-  // only set on feeds with more than one author whose posts don't name them (see bin/parse.js)
+  titleSel.append('span').text(d => d.title ? (decoder.innerHTML = d.title, decoder.value) : (d.contentSnippet || d.href).slice(0, 120))
 
   postSel.append('div.content')
 }
+
+// Titles come html-escaped from some feeds (&amp;, &hellip;) and plain from others, so they are
+// decoded and then put on screen as text. Inserted as html, "The <datasette-lite> Web Component"
+// lost its tag name to an unknown element, and markup in a title could run a handler. A textarea
+// decodes without making elements. An untitled post (a link blog's) shows the start of its text,
+// rather than an empty 20px row with its icon spilling out
+var decoder = document.createElement('textarea')
 
 /* read marks across devices *************************************************************/
 
