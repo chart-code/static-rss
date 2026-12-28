@@ -31,7 +31,7 @@ async function main(){
 
   // Also get list of feeds from a google doc after share -> publish to web -> csv
   // https://docs.google.com/spreadsheets/d/14nBbfTEPPzncQhRXuNkSUjBWwPc3OCH3bibuB9UbwfM/edit#gid=0 -> 
-  // https://www.googleapis.com/drive/v3/files/14nBbfTEPPzncQhRXuNkSUjBWwPc3OCH3bibuB9UbwfM/export?mimeType=text/csv&key=AIzaSyAT-ALGW_bcmcvNs1dPgcV7fF6tR1vKY44
+  // https://www.googleapis.com/drive/v3/files/14nBbfTEPPzncQhRXuNkSUjBWwPc3OCH3bibuB9UbwfM/export?mimeType=text/csv&key=<api key>
   var csvUrl = process.env.STATIC_RSS_CSV_URL || ''
   try {
     var csvStr = await (await fetch(csvUrl)).text()

@@ -11,7 +11,7 @@ Then run:
 
 ```bash
 yarn
-bin/download.js && bin/parse.js # update feeds
+yarn favicons # the whole pipeline once: download.js, parse.js, archive.js (public/generated/), favicons.js
 npx hot-server # start a local server to render feeds
 ```
 
@@ -40,8 +40,7 @@ body, so a trickle loses), and the page reads its saved list 400ms after the nav
 device that has opened the app before the saved list is up in ~400ms whether the network is slow,
 hung, trickling, down, erroring or a captive portal (whose 200 login pages are never saved as the
 app or the list). Caches are named
-after the app folder so `/slinks/static-rss/`, `/slinks/nyc-feed/` and other apps on the origin
-don't collide.
+after the app folder (`/slinks/static-rss/`), so the sketches on the origin don't collide with it.
 
 On a flaky connection (a train) the saved list is drawn first and the page keeps asking for the
 real one until the server answers: on a backoff (1s, 2s, 4s … every 30s) while the tab is
@@ -75,7 +74,7 @@ posts kept — and loads the app from the server. "reload" next to it does the s
 server first (`sw.js`, 5s), and with no signal, a hung connection or a portal's login page they
 keep the saved copy and say "no signal": thrown away, it left nothing to load until signal was
 back. It only ever touches this app's own worker and
-caches, since `/reader/`, `/nyc-feed/` and every sketch share the origin. Bump `SHELL_CACHE` in
+caches, since every sketch on roadtolarissa.com shares the origin. Bump `SHELL_CACHE` in
 `sw.js` to move the version. goal, the diary editor and the reader have the same line.
 
 Deliberately not installable: no manifest, no icons, no install prompt.
@@ -110,8 +109,9 @@ covers this page.
   load) sends them. When sync is on, the footer says "synced", or "3 to sync" while some are
   waiting. When it's off, the footer says nothing about it. `sw.js` never touches
   `/static-rss-state/`.
-- Kept up by `bin/readstate-forever.sh` (log `bin/readstate.log`) plus an `@reboot` crontab
-  line. Restart with `cd ~/static-rss && setsid nohup bash bin/readstate-forever.sh >> bin/readstate.log 2>&1 < /dev/null &`.
+- Runs as the systemd unit `rtl-readstate` (its own user, Node 24, log `bin/readstate.log`; see
+  ~/ops/README.md). Restart with `ssh demo@roadtolarissa.com 'sudo systemctl restart rtl-readstate'`;
+  `bin/readstate-forever.sh` run as demo does the same.
 
 ## Reading log
 
@@ -133,6 +133,19 @@ back starts a new event. Scroll is a passive listener, measured at most every 25
 - Client: events wait in `localStorage` (`rss-log-queue`, newest 5000) and go up 50 at a time with
   `keepalive`, after the read marks and through the same queue, deadline and 401 switch. The
   footer's "n to sync" counts them too.
+
+## Tests
+
+`yarn test` runs the five suites one after another: `test/absolutize.test.js` and
+`test/embeds.test.js` (the rewrites parse.js makes to a post's html), `test/pages.test.js` (sites
+with no feed, in download.js), `test/network.test.js` (the page and its worker in headless Chrome
+against a network that is slow, hung, down, trickling, erroring or a captive portal; about 7
+minutes) and `test/readstate.test.js` (the read marks server). network.test.js takes:
+
+- `ONLY=substr`: only the rows whose name contains it
+- `RSS_DATA=dir`: a copy of `public/generated/` (items-today.json, items-recent.json,
+  favicons.json) to run against instead of the synthetic list
+- `PLAYWRIGHT=path`: where playwright lives, if it isn't installed here
 
 ## Prior work
 

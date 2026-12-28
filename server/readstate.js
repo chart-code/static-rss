@@ -1,4 +1,4 @@
-// Read marks for the rss page, shared across Adam's devices. Zero dependencies, Node 18.
+// Read marks for the rss page, shared across Adam's devices. Zero dependencies, Node 24.
 //
 //   GET  /static-rss-state/read  -> {read: {href: iso}}
 //   POST /static-rss-state/read  <- {read: {href: iso}}   merged, answers {ok, n}
@@ -18,7 +18,7 @@
 // safe because this listens on 127.0.0.1. Only EMAILS get in, so a second account allowed
 // somewhere else by the gate still can't read or write these marks.
 //
-//   PORT=3008 node server/readstate.js      (bin/readstate-forever.sh keeps it up)
+//   PORT=3008 node server/readstate.js      (on the server, the systemd unit rtl-readstate)
 
 var http = require('http')
 var fs = require('fs')

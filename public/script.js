@@ -905,7 +905,7 @@ window.addEventListener('pagehide', logEnd)
 // list (mergeList), so nothing open or scrolled to is lost.
 //
 // Tapping the version throws this copy of the app away and loads it from the server. It takes
-// only this app's worker and caches: /reader/, /nyc-feed/ and every sketch share this origin,
+// only this app's worker and caches: every sketch on roadtolarissa.com shares this origin,
 // and taking theirs would break them offline. The caches carry the app's own path (sw.js), and
 // the registration asked for is the one whose scope covers this page.
 

@@ -1,21 +1,18 @@
 # Update scripts
 
 `update.sh` loops forever — `download.js` → `parse.js` → `archive.js` → `favicons.js`, then sleeps an
-hour. It runs in tmux on roadtolarissa.com: `tmux attach -t main`, first window, `~/static-rss/bin`.
+hour. On roadtolarissa.com it is the systemd unit `rtl-static-rss`, run as its own user, with the
+feed sheet's url and the other settings in `/etc/rtl/static-rss.env` (root only): edit that, then
+`sudo systemctl restart rtl-static-rss`. It logs to the journal (`journalctl -u rtl-static-rss`),
+and a step that fails also gets a line in `bin/update.log`. Run by hand as demo, `update.sh`
+restarts the unit rather than starting a second loop. See ~/ops/README.md.
 
 https://roadtolarissa.com/static-rss/
 
-```
-STATIC_RSS_CSV_URL="https://www.googleapis.com/drive/v3/files/14nBbfTEPPzncQhRXuNkSUjBWwPc3OCH3bibuB9UbwfM/export?mimeType=text/csv&key=AIzaSyAT-ALGW_bcmcvNs1dPgcV7fF6tR1vKY44" \
-STATIC_RSS_CSV_PATH="skip" \
-STATIC_RSS_XML_PATH="skip" \
-./update.sh
-```
-
-https://roadtolarissa.com/nyc-feed/ — same code, its own feed list. Its loop isn't running.
+Elsewhere, the same loop with the sheet as the feed list (`KEY` is a Google API key):
 
 ```
-STATIC_RSS_CSV_URL="https://www.googleapis.com/drive/v3/files/1zzrLPJQqxatd5CNhyjcAnjlbGM2haqDL2YY3SCgJ1PA/export?mimeType=text/csv&key=AIzaSyAT-ALGW_bcmcvNs1dPgcV7fF6tR1vKY44" \
+STATIC_RSS_CSV_URL="https://www.googleapis.com/drive/v3/files/14nBbfTEPPzncQhRXuNkSUjBWwPc3OCH3bibuB9UbwfM/export?mimeType=text/csv&key=$KEY" \
 STATIC_RSS_CSV_PATH="skip" \
 STATIC_RSS_XML_PATH="skip" \
 ./update.sh

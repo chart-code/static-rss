@@ -1,9 +1,10 @@
 // the page caches itself and the feed JSON so the list still renders with no signal. Just a
 // cache — deliberately not a PWA: no manifest, no icons, nothing installable.
 //
-// /slinks/static-rss/, /slinks/nyc-feed/, the blog posts that embed them and /reader/ all live on
-// one origin and share its caches: every cache here carries this app's prefix, and activate only
-// ever deletes caches carrying it. The trailing space keeps / from matching /nyc-feed/
+// /slinks/static-rss/, the blog post that embeds it and every sketch under /slinks/ live on one
+// origin and share its caches: every cache here carries this app's prefix, and activate only
+// ever deletes caches carrying it. The trailing space keeps one app's path from matching another
+// that starts with it (/ and the retired /nyc-feed/)
 // The worker lives with the app (/slinks/<app>/) and can also control a blog post that embeds the
 // app (scope /static-rss/, allowed by nginx's Service-Worker-Allowed header). App files resolve
 // against the worker's own folder, the page itself against the scope, so the post keeps its
