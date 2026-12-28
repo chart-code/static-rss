@@ -299,11 +299,11 @@ function keepScroll(fn){
 // back before the list was drawn and landed short (y=1245 for y=20000, the top with no signal).
 // The row at the top of the screen is noted on the way out instead, and put back where it was
 // once it is drawn. An open post's title sticks at the top, so that is the line noted; the post
-// comes back shut. The reader's first scroll or tap, or the one putting it back, settles it
+// comes back shut. Getting it there settles it, and so does the reader's first tap, wheel or key
 history.scrollRestoration = 'manual'
 var LEFT_AT = 'rss-left-at' + location.search
 try { var leftAt = JSON.parse(sessionStorage.getItem(LEFT_AT)) } catch (e){}
-;['scroll', 'click'].forEach(type => addEventListener(type, () => leftAt = null, {once: true}))
+;['pointerdown', 'wheel', 'keydown'].forEach(type => addEventListener(type, () => leftAt = null, {once: true}))
 
 function saveLeftAt(){
   // its row isn't drawn yet: what was noted stands
@@ -317,7 +317,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveL
 
 function restoreLeftAt(){
   var n = leftAt && d3.selectAll('.item').nodes().find(n => n.__data__.href == leftAt[0])
-  if (n) scrollBy(0, n.querySelector('.post-title').getBoundingClientRect().top - leftAt[1])
+  if (!n) return
+  var off = () => n.querySelector('.post-title').getBoundingClientRect().top - leftAt[1]
+  scrollBy(0, off())
+  // a row near the end of today's posts can't get there until the month is drawn under them
+  if (Math.abs(off()) < 1) leftAt = null
 }
 
 // within a day, posts from feeds that post more than once a day (bin/archive.js) go after the

@@ -744,12 +744,17 @@ async function main(){
       return [n.__data__.href, Math.round(n.querySelector('.post-title').getBoundingClientRect().top), Math.round(scrollY)]
     })
     var res = {}
-    for (var [name, y, offline, open] of [['today', 1500], ['month', 8000], ['month, offline', 8000, true], ['post open', 1500, false, true], ['top', 0]]){
-      await page.evaluate(([y, open]) => {
+    var todays = fx.lists.fresh.map(d => d.href)
+    for (var [name, y, offline, open] of [['today', 1500], ['end of today', 'end'], ['month', 8000], ['month, offline', 8000, true], ['post open', 1500, false, true], ['top', 0]]){
+      await page.evaluate(([y, open, todays]) => {
+        // the month's first row a third of the way down the screen: drawn alone, today's posts
+        // don't reach far enough down for the row at the top to get back to where it was
+        var month = y == 'end' && Array.from(document.querySelectorAll('.item')).find(n => !todays.includes(n.__data__.href))
+        if (month) y = scrollY + month.getBoundingClientRect().top - innerHeight/3
         scrollTo(0, y)
         var n = open && Array.from(document.querySelectorAll('.item')).find(n => n.getBoundingClientRect().top > 300)
         if (n){ n.querySelector('.post-title').click(); scrollBy(0, n.getBoundingClientRect().top + 30) }
-      }, [y, open])
+      }, [y, open, todays])
       await sleep(300)
       var before = await at()
       if (offline) await ctx.setOffline(true)
@@ -761,7 +766,7 @@ async function main(){
     }
     var back = r => r.after[0] == r.before[0] && Math.abs(r.after[1] - r.before[1]) <= 1
     row('reading position: back where it was after a reload', res,
-      {today: back(res.today), month: back(res.month), offline: back(res['month, offline']),
+      {today: back(res.today), endOfToday: back(res['end of today']), month: back(res.month), offline: back(res['month, offline']),
         openPostTitleAtTop: back(res['post open']) && res['post open'].before[1] == 0, topStaysTop: res.top.after[2] == 0})
     await ctx.close()
   })
