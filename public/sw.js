@@ -14,7 +14,7 @@ var appPath = new URL(APP).pathname
 var scopePath = new URL(SCOPE).pathname
 
 var PREFIX = 'static-rss ' + appPath + ' '
-var SHELL_CACHE = PREFIX + 'shell-v17'
+var SHELL_CACHE = PREFIX + 'shell-v18'
 var DATA_CACHE = PREFIX + 'data'
 var FONT_CACHE = PREFIX + 'fonts'
 
@@ -28,10 +28,13 @@ if (scopePath != appPath) EXTRA.push(new URL('/style.css', SCOPE).href)
 var shellPaths = new Set(SHELL.concat(EXTRA).map(d => new URL(d).pathname))
 
 self.addEventListener('install', e => {
-  // 'reload' skips the http cache: the browser may be holding an old script.js
+  // 'no-cache' asks the server whether the http cache's copy is current: the browser may be
+  // holding an old script.js. 'reload' skipped the http cache outright, so a first visit, which has
+  // just downloaded all of these, downloaded them again (~120 KB, seconds on a train) for what is
+  // a 304, and so did every deploy for an unchanged d3_.js
   e.waitUntil(caches.open(SHELL_CACHE)
-    .then(c => c.addAll(SHELL.map(d => new Request(d, {cache: 'reload'})))
-      .then(() => Promise.all(EXTRA.map(d => c.add(new Request(d, {cache: 'reload'})).catch(() => {})))))
+    .then(c => c.addAll(SHELL.map(d => new Request(d, {cache: 'no-cache'})))
+      .then(() => Promise.all(EXTRA.map(d => c.add(new Request(d, {cache: 'no-cache'})).catch(() => {})))))
     .then(() => self.skipWaiting()))
 })
 
