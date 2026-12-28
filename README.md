@@ -68,7 +68,10 @@ Tapping the line asks for the list again, past the hourly rhythm and past `navig
 posts are merged in. Tapping the version asks the service worker which shell
 cache it is serving (`postMessage('version', [port])`) and, tapped, throws that copy away — this
 page's worker unregistered, this app's `shell-` caches deleted, the data cache with the saved long
-posts kept — and loads the app from the server. It only ever touches this app's own worker and
+posts kept — and loads the app from the server. "reload" next to it does the same. Both ask the
+server first (`sw.js`, 5s), and with no signal, a hung connection or a portal's login page they
+keep the saved copy and say "no signal": thrown away, it left nothing to load until signal was
+back. It only ever touches this app's own worker and
 caches, since `/reader/`, `/nyc-feed/` and every sketch share the origin. Bump `SHELL_CACHE` in
 `sw.js` to move the version. goal, the diary editor and the reader have the same line.
 

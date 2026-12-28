@@ -119,6 +119,9 @@ h3{
 .rss-status span{ cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
 .rss-status a{ margin-left: auto; cursor: pointer; text-decoration: none; }
 .rss-status a + a{ margin-left: 0; }
+/* the version has a box of its own width, so its text changing ("app …", the version,
+   "updating…", "no signal") never moves the rest of the line */
+.rss-status span + a{ flex: none; width: 5.2em; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 
 /* keep wide posts (code blocks, tables) from stretching the page on mobile; scroll inside the post instead */
 .raw-html{

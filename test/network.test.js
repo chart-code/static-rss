@@ -432,6 +432,41 @@ async function main(){
     await ctx.close()
   })
 
+  // the saved app thrown away with no signal left nothing to load: the version and 'reload' ask
+  // the server first, and keep the saved copy when it doesn't answer
+  test('footer: no signal, reload and the version keep the saved app', async () => {
+    var ctx = await context()
+    await prime(ctx, POST, 'fresh')
+    var v = await visit(ctx, POST, 2000)
+    var page = v.page
+    var navs = 0
+    page.on('framenavigated', f => { if (f == page.mainFrame()) navs++ })
+    var tap = async (sel, mode, ms) => {
+      if (mode == 'offline') await ctx.setOffline(true)
+      else { S.set('shell', mode); S.set('data', mode) }
+      await page.click(sel)
+      await sleep(ms)
+      var said = await page.textContent('.rss-status a')
+      await ctx.setOffline(false)
+      S.reset()
+      await sleep(4500)
+      return said
+    }
+    var offline = await tap('.rss-status a:last-child', 'offline', 800)
+    var hang = await tap('.rss-status a:first-of-type', 'hang', 6000)
+    var portal = await tap('.rss-status a:last-child', 'portal', 800)
+    var kept = await page.evaluate(async () => ({reg: !!(await navigator.serviceWorker.getRegistration()),
+      shell: (await caches.keys()).some(k => k.includes(' shell-')), ver: document.querySelector('.rss-status a').textContent}))
+    await page.close()
+    S.set('shell', 'down')
+    S.set('data', 'down')
+    var w = await visit(ctx, POST, 2000)
+    row('footer: no signal — reload and the version keep the saved app', {offline, hang, portal, navs, kept, items: w.items},
+      {saysNoSignal: [offline, hang, portal].every(t => t == 'no signal'), noReload: navs == 0, workerKept: kept.reg, shellKept: kept.shell,
+        versionBack: kept.ver == SHELL_NAME.replace('shell-', 'app '), loadsWithNoSignal: w.items > 0})
+    await ctx.close()
+  })
+
   test('long post: cache-first after a full reload, offline', async () => {
     var ctx = await context()
     await prime(ctx, POST, 'fresh')

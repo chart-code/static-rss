@@ -981,14 +981,23 @@ function forceUpdate(){
   verSel.text('updating…')
   var done = () => location.reload()
   if (!navigator.serviceWorker) return done()
-  navigator.serviceWorker.getRegistration()
+  // Thrown away with no signal (or a train's login page), the saved app left nothing to load: the
+  // reload was the browser's error page, and so was every visit until signal came back. So the
+  // server is asked first, briefly, and the saved copy stays put if it doesn't answer. sw.js isn't
+  // one of the worker's files, so this goes to the network; a portal answers it with html
+  fetchBy((window.datapath || '') + 'sw.js', 5e3, {cache: 'no-store'}).then(res => {
+    if (!res.ok || res.redirected || !/javascript/.test(res.headers.get('content-type'))) throw new Error(res.status)
+  }).then(() => navigator.serviceWorker.getRegistration()
     .then(reg => reg && reg.unregister())
     // the shell only: the data cache holds the long posts saved for offline, and throwing
     // those away would mean fetching them all again
     .then(() => window.caches && caches.keys().then(keys =>
       Promise.all(keys.filter(k => k.startsWith(PREFIX + 'shell-')).map(k => caches.delete(k)))))
     .catch(() => {})
-    .then(done)
+    .then(done), () => {
+    verSel.text('no signal')
+    setTimeout(() => swVersion().then(v => verSel.text(v || 'no worker')), 4e3)
+  })
 }
 
 // the page used to keep every post in indexeddb (~30MB); drop the old stores once
