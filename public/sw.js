@@ -14,7 +14,7 @@ var appPath = new URL(APP).pathname
 var scopePath = new URL(SCOPE).pathname
 
 var PREFIX = 'static-rss ' + appPath + ' '
-var SHELL_CACHE = PREFIX + 'shell-v18'
+var SHELL_CACHE = PREFIX + 'shell-v19'
 var DATA_CACHE = PREFIX + 'data'
 var FONT_CACHE = PREFIX + 'fonts'
 
@@ -177,6 +177,12 @@ function cacheFirst(req){
       // a navigation can't be answered with a redirected response — pass the redirect through
       if (res.redirected && nav) return {res: Response.redirect(res.url, 302), fit: true}
       if (!res.ok || res.redirected) return {res, fit: false}
+      // the saved file is still the server's (the same ETag: a 304 behind the scenes), so the saved
+      // copy answers and isn't saved again. Answering with a copy rebuilt from the text, and
+      // re-saving it, threw away the compiled code Chrome keeps with a cached script, so d3_.js
+      // was compiled from scratch on every load
+      var tag = res.headers.get('etag')
+      if (hit && tag && tag == hit.headers.get('etag')) return {res: hit, fit: true}
       return res.text().then(text => {
         var copy = new Response(text, {status: res.status, statusText: res.statusText, headers: res.headers})
         var fit = fits(key, res, text)
