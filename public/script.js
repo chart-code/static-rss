@@ -424,7 +424,8 @@ function onRecent(r){
 // A saved month under RECENT_MS old is drawn at once, and the server's copy isn't asked for:
 // items-today reaches back two days, so the saved one is only short of posts dated before that
 // which went in since, and the server's is 3 MB to download and as much main thread again to
-// parse. mergeList asks for it once the saved one is a day old. Older than that, or with nothing
+// parse. mergeList asks for it once the saved one is a day old. Older than that, a day or more
+// ahead of this device's clock (a clock that's behind would never see it age), or with nothing
 // saved, the server's copy races the saved one as before.
 function loadRecent(){
   if (recent.done || (recent.retry && !recent.retry.idle())) return
@@ -434,7 +435,7 @@ function loadRecent(){
   recent.retry = retrier(() => (window.caches ? caches.match(dataURL(path)) : Promise.resolve())
     .then(res => {
       var at = res && Date.parse(res.headers.get('last-modified'))
-      if (!(Date.now() - at < RECENT_MS)) return net()
+      if (!(Math.abs(Date.now() - at) < RECENT_MS)) return net()
       return res.json().then(json => (recent.at = at, json), net)
     }, net)
     .then(json => {

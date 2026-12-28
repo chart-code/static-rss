@@ -14,7 +14,7 @@ var appPath = new URL(APP).pathname
 var scopePath = new URL(SCOPE).pathname
 
 var PREFIX = 'static-rss ' + appPath + ' '
-var SHELL_CACHE = PREFIX + 'shell-v19'
+var SHELL_CACHE = PREFIX + 'shell-v20'
 var DATA_CACHE = PREFIX + 'data'
 var FONT_CACHE = PREFIX + 'fonts'
 
