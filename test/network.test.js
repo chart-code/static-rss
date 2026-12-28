@@ -994,6 +994,35 @@ async function main(){
     await ctx.close()
   })
 
+  // the 30-day sign-in lapses on a device that has synced: what was waiting to go up is kept,
+  // the tab doesn't switch sync off, and it all goes up once signed in again
+  test('sync: a lapsed sign-in keeps the queue and the log', async () => {
+    var ctx = await context()
+    await prime(ctx, POST, 'fresh')
+    S.state.sync.mode = 'signedin'
+    var v = await visit(ctx, POST, 2500)
+    var page = v.page
+    await readPost(page, hrefAt(2))
+    await sleep(2500)
+    await ctx.setOffline(true)
+    for (var i of [4, 6, 8]) await readPost(page, hrefAt(i))
+    await sleep(500)
+    var queued = {marks: Object.keys(await queueOf(page)).length, log: (await logQueueOf(page)).length}
+    S.state.sync.mode = 'signedout'
+    await ctx.setOffline(false)
+    await sleep(2500)
+    var lapsed = {marks: Object.keys(await queueOf(page)).length, log: (await logQueueOf(page)).length,
+      off: await page.evaluate(() => sessionStorage.getItem('rss-sync-off')), footer: await page.textContent('.rss-status span')}
+    S.state.sync.mode = 'signedin'
+    await page.reload({waitUntil: 'load'})
+    await sleep(3000)
+    var after = {marks: Object.keys(await queueOf(page)).length, log: (await logQueueOf(page)).length}
+    row('sync: a lapsed sign-in keeps the queue and the log, sent once signed in again', {queued, lapsed, after, events: S.state.sync.events.length, requests: S.state.sync.log},
+      {queued: queued.marks == 3 && queued.log == 3, kept: lapsed.marks == 3 && lapsed.log == 3, notOff: !lapsed.off, saysSignedOut: /signed out, 6 to sync/.test(lapsed.footer),
+        marksSent: [2, 4, 6, 8].every(i => S.state.sync.marks[hrefAt(i)]), logSent: uniqueIds() == 4, queuesEmpty: !after.marks && !after.log})
+    await ctx.close()
+  })
+
   for (var [name, fn] of rows) if (!only || name.includes(only)) await fn().catch(e => { failed++; console.log('FAIL ' + name + ' threw ' + e.message) })
 
   await browser.close()

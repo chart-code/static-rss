@@ -648,7 +648,8 @@ var SYNC_DAYS = 120       // the server drops marks older than this, so don't se
 var SYNC_BATCH = 300
 var SYNC_QUEUE = 'rss-sync-queue'
 var SYNC_OFF = 'rss-sync-off'
-var sync = {on: false, busy: false, failed: false, timer: null, at: 0}
+var SYNC_SEEN = 'rss-sync-seen'   // this device has synced before
+var sync = {on: false, busy: false, failed: false, timer: null, at: 0, lapsed: false}
 var SYNC_AGAIN_MS = 60e3  // coming back to the tab pulls again once the last pull is this old
 
 var isMark = (k, v) => /^https?:\/\//.test(k) && !!v && !isNaN(Date.parse(v))
@@ -666,9 +667,14 @@ function writeQueue(q, key = SYNC_QUEUE){
   try { Object.keys(q).length ? localStorage.setItem(key, JSON.stringify(q)) : localStorage.removeItem(key) } catch (e){}
 }
 
-// signed out (or not Adam, or no endpoint here): stop for this tab and forget the queue
+// signed out (or not Adam, or no endpoint here): stop for this tab and forget the queue.
+// A device that has synced before is Adam's with a lapsed sign-in (the cookie lasts 30 days):
+// wiping it threw away the opens and the reading log waiting to go up, and the tab stayed off
+// after he signed in again. It keeps them, and the next pull that gets through sends them
 function syncStop(){
   sync.on = false
+  try { var seen = localStorage.getItem(SYNC_SEEN) } catch (e){}
+  if (seen){ sync.lapsed = true; return drawCount() }
   try { sessionStorage.setItem(SYNC_OFF, '1') } catch (e){}
   writeQueue({})
   writeQueue([], LOG_QUEUE)
@@ -704,6 +710,8 @@ function syncPull(){
     sync.busy = false
     sync.on = true
     sync.failed = false
+    sync.lapsed = false
+    try { localStorage.setItem(SYNC_SEEN, '1') } catch (e){}
     var remote = json && json.read && typeof json.read == 'object' ? json.read : {}
 
     Object.keys(remote).forEach(href => {
@@ -731,7 +739,9 @@ function syncPull(){
 }
 
 function syncFlush(){
-  if (syncIsOff() || sync.busy) return
+  // lapsed, an open only queues: the pull on coming back to the tab, a tap on the line or the
+  // next load tries again
+  if (syncIsOff() || sync.busy || sync.lapsed) return
   // not known to be on yet (offline at load, or the GET timed out): a pull sends the queue
   if (!sync.on) return syncPull()
   var q = readQueue()
@@ -937,9 +947,9 @@ function drawCount(){
     if (longs.length) str += ' · ' + longs.filter(d => savedSet.has(dataURL('longposts/' + d.longPost))).length + '/' + longs.length + ' saved'
   }
   // nothing at all when sync is off: signed-out visitors see the line they always saw
-  if (sync.on){
+  if (sync.on || sync.lapsed){
     var waiting = Object.keys(readQueue()).length + readLog().length
-    str += waiting ? ' · ' + waiting + ' to sync' : ' · synced'
+    str += sync.lapsed ? ' · signed out' + (waiting ? ', ' + waiting + ' to sync' : '') : waiting ? ' · ' + waiting + ' to sync' : ' · synced'
   }
   countSel.text(str)
 }

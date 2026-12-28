@@ -99,9 +99,13 @@ covers this page.
   deadline merges the server's marks in and re-marks rows, and pushes marks only this device
   has. Coming back to the tab pulls again (at most once a minute), so a tab left open on the
   laptop shows what was read on the phone. New opens queue in `localStorage` (`rss-sync-queue`) and go up in small batches, on
-  `online` and on the next load if there was no signal. A 401 sets `rss-sync-off` in
-  `sessionStorage` and the tab stops asking. When sync is on, the footer says "synced", or
-  "3 to sync" while some are waiting. When it's off, the footer says nothing about it. `sw.js` never touches
+  `online` and on the next load if there was no signal. A 401 on a device that has never synced
+  (a visitor) sets `rss-sync-off` in `sessionStorage`, forgets the queue, and the tab stops
+  asking. One that has synced (`rss-sync-seen` in `localStorage`) is Adam's with a lapsed sign-in:
+  it keeps the queue and the reading log, opens only queue, the footer says "signed out, 6 to
+  sync", and the next pull that gets through (coming back to the tab, a tap on the line, the next
+  load) sends them. When sync is on, the footer says "synced", or "3 to sync" while some are
+  waiting. When it's off, the footer says nothing about it. `sw.js` never touches
   `/static-rss-state/`.
 - Kept up by `bin/readstate-forever.sh` (log `bin/readstate.log`) plus an `@reboot` crontab
   line. Restart with `cd ~/static-rss && setsid nohup bash bin/readstate-forever.sh >> bin/readstate.log 2>&1 < /dev/null &`.
@@ -109,7 +113,8 @@ covers this page.
 ## Reading log
 
 Signed in, each post open is also logged, for a chart later. Same on/off as the read marks:
-signed out, nothing is measured, kept or sent. An event ends on collapse, on opening another post
+signed out, nothing is measured, kept or sent (a lapsed sign-in keeps logging, and the events go
+up once signed in again). An event ends on collapse, on opening another post
 and on the tab going hidden (`visibilitychange`/`pagehide`); a post still open when the tab comes
 back starts a new event. Scroll is a passive listener, measured at most every 250ms.
 
