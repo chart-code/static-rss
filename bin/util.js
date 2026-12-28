@@ -10,7 +10,16 @@ function saveItems(items){
     if (!byYear.has(key)) byYear.set(key, [])
     byYear.get(key).push(d)
   })
-  byYear.forEach((year, key) => writeAtomic(rootdir + key + '.json', JSON.stringify(year)))
+  // written a post at a time, the same bytes as JSON.stringify(year): that was one ~100 MB string
+  // per year (twice that with any non-latin1 text in it) on top of every post already held, the
+  // peak parse.js was OOM killed at. Through a tmp file, as writeAtomic
+  byYear.forEach((year, key) => {
+    var tmp = rootdir + key + '.json.tmp', fd = fs.openSync(tmp, 'w')
+    year.forEach((d, i) => fs.writeSync(fd, (i ? ',' : '[') + JSON.stringify(d)))
+    fs.writeSync(fd, year.length ? ']' : '[]')
+    fs.closeSync(fd)
+    fs.renameSync(tmp, rootdir + key + '.json')
+  })
 }
 
 // the corpus is ~100 MB of json across the per-year files; holding all of it at once is what
