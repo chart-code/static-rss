@@ -623,7 +623,8 @@ async function main(){
     var pill = () => v.page.evaluate(() => {
       var n = document.querySelector('.rss-pill')
       var i = document.querySelector('.item').getBoundingClientRect()
-      return {shown: getComputedStyle(n).visibility == 'visible', text: n.textContent, top: i.top, w: document.documentElement.scrollWidth}
+      return {shown: getComputedStyle(n).visibility == 'visible', text: n.textContent, top: i.top, w: document.documentElement.scrollWidth,
+        spinning: document.getAnimations().some(a => a.animationName == 'rss-spin' && a.playState == 'running')}
     })
     var up = await pill()
     await sleep(2500)
@@ -632,7 +633,8 @@ async function main(){
     await v.page.close()
     v = await visit(ctx, POST, 1600)
     var off = await pill()
-    row('pill', {up, gone, off}, {up: up.shown && /checking/.test(up.text), gone: !gone.shown, noSignal: off.shown && /no signal/.test(off.text), still: up.top == gone.top && up.w == gone.w})
+    row('pill', {up, gone, off}, {up: up.shown && /checking/.test(up.text), gone: !gone.shown, noSignal: off.shown && /no signal/.test(off.text), still: up.top == gone.top && up.w == gone.w,
+      spinsOnlyWhileUp: up.spinning && !gone.spinning && !off.spinning})
     await ctx.close()
   })
 

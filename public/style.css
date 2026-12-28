@@ -158,7 +158,8 @@ h3{
   visibility: hidden;
 }
 .rss-pill.on{ visibility: visible; transition: visibility 0s .3s; }
-.rss-pill.spin:before{
+/* only while the pill is up: hidden, the spinner turned forever behind it */
+.rss-pill.on.spin:before{
   content: '';
   display: inline-block;
   box-sizing: border-box;
