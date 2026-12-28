@@ -432,6 +432,30 @@ async function main(){
     await ctx.close()
   })
 
+  // a deploy's worker installing while a portal answers the app's files with its login page: the
+  // install fails and the saved app stays, rather than the login page becoming the app
+  test('deploy installed through a captive portal', async () => {
+    var ctx = await context()
+    await prime(ctx, POST, 'fresh')
+    var files = /\/slinks\/static-rss\/(script\.js|style\.css|d3_\.js)$/
+    await ctx.route(files, r => r.fulfill({status: 200, contentType: 'text/html', body: '<h1>Welcome aboard</h1><form><button>Connect</button></form>'}))
+    S.state.build = 7
+    var v = await visit(ctx, POST, 3000)
+    var portalSaved = await v.page.evaluate(() => caches.keys().then(async keys => {
+      for (var k of keys.filter(k => k.includes(' shell-'))) for (var req of await (await caches.open(k)).keys())
+        if (/Welcome aboard/.test(await (await (await caches.open(k)).match(req)).text())) return true
+      return false
+    }))
+    await v.page.close()
+    await ctx.unroute(files)
+    S.set('shell', 'down')
+    S.set('data', 'down')
+    var w = await visit(ctx, POST, 2000)
+    row('deploy through a captive portal: the login page is never saved as the app', {portalSaved, items: w.items, build: w.build, footer: w.footer},
+      {noPortalSaved: !portalSaved, savedAppStillRuns: w.items > 0 && w.build == 0 && w.footer.includes(SHELL_NAME.replace('shell-', 'app '))})
+    await ctx.close()
+  })
+
   // the saved app thrown away with no signal left nothing to load: the version and 'reload' ask
   // the server first, and keep the saved copy when it doesn't answer
   test('footer: no signal, reload and the version keep the saved app', async () => {

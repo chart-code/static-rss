@@ -31,9 +31,16 @@ self.addEventListener('install', e => {
   // 'no-cache' asks the server whether the http cache's copy is current: the browser may be
   // holding an old script.js. 'reload' skipped the http cache outright, so a first visit, which has
   // just downloaded all of these, downloaded them again (~120 KB, seconds on a train) for what is
-  // a 304, and so did every deploy for an unchanged d3_.js
+  // a 304, and so did every deploy for an unchanged d3_.js.
+  // A captive portal answers every file with a 200 login page, which addAll saved as the app: the
+  // old shell was deleted on activate, and with no signal the next load was blank. Each file has
+  // to be the app's own (fits), or the install fails and the worker already running stays
   e.waitUntil(caches.open(SHELL_CACHE)
-    .then(c => c.addAll(SHELL.map(d => new Request(d, {cache: 'no-cache'})))
+    .then(c => Promise.all(SHELL.map(d => fetch(new Request(d, {cache: 'no-cache'})).then(res => res.clone().text().then(text => {
+      if (!res.ok || res.redirected || !fits(d, res, text)) throw new Error('not the app: ' + d)
+      return [d, res]
+    }))))
+      .then(got => Promise.all(got.map(([d, res]) => c.put(d, res))))
       .then(() => Promise.all(EXTRA.map(d => c.add(new Request(d, {cache: 'no-cache'})).catch(() => {})))))
     .then(() => self.skipWaiting()))
 })
