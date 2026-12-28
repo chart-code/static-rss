@@ -577,7 +577,18 @@ function drawPosts(postSel){
           .replaceAll(` data-src="`, ` src="`)
       }
 
-      rawHTMLSel.html(contentStr)
+      // A post's html is the publisher's. Set as it came, its <style> restyled the whole page (Junk
+      // Charts' made every box on it border-box), its buttons and inputs sat there dead (cookie
+      // banners, share buttons), and its inline handlers ran: an img's onerror fires the moment
+      // innerHTML makes it, before anything could take it off. So it is parsed into an inert
+      // document, where nothing loads or runs, cleaned there and moved over
+      var doc = new DOMParser().parseFromString(contentStr, 'text/html')
+      doc.querySelectorAll('script, style, link, meta, base, object, embed, button, input, select, textarea').forEach(n => n.remove())
+      doc.querySelectorAll('*').forEach(n => Array.from(n.attributes).forEach(a => {
+        if (/^on|^srcdoc$/i.test(a.name) || /^javascript:/i.test(a.value.replace(/[\u0000-\u0020]/g, ''))) n.removeAttribute(a.name)
+      }))
+      var box = rawHTMLSel.html('').node()
+      while (doc.body.firstChild) box.append(doc.body.firstChild)
 
       // responsive youtube embed
       rawHTMLSel.selectAll('iframe').at({width, height: width*9/16})

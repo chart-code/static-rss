@@ -445,15 +445,27 @@ async function main(){
         {href: 'https://example.com/t1', feedName: 'probe', isoDate: at, title: 'The <datasette-lite> Web Component &amp; R&amp;D &hellip;'},
         {href: 'https://example.com/t2', feedName: 'probe', isoDate: at, title: 'a title <img src=x onerror="__ran++">'},
         {href: 'https://example.com/t3', feedName: 'probe', isoDate: at, contentSnippet: 'An untitled link post, so its text stands in'},
+        {href: 'https://example.com/t4', feedName: 'probe', isoDate: at, title: 'a body', 'content:encoded': '<style>html{box-sizing:border-box}h1{color:red}</style>' +
+          '<p><b>bold</b> <em>em</em> <a href="https://example.com/x">a link</a> <a href=" java\tscript:__ran++">js</a></p><img src=x onerror="__ran++">' +
+          '<details open ontoggle="__ran++"><summary>s</summary>d</details><iframe srcdoc="<script>parent.__ran++</script>"></iframe>' +
+          '<svg><animate onbegin="__ran++" attributeName="x" dur="1s"/></svg><form><button>Accept cookies</button><input type=checkbox></form><script>__ran++</script>'},
       ]
+      var page = () => getComputedStyle(document.documentElement).boxSizing + ' ' + getComputedStyle(document.querySelector('h1')).color
+      var before = page()
       var sel = d3.select('.items').insert('div.date', ':first-child').datum([]).appendMany('div.item', probes)
       drawPosts(sel)
-      await new Promise(r => setTimeout(r, 300))
-      return {titles: sel.nodes().map(n => n.querySelector('.post-title span').textContent), untitledHeight: sel.nodes()[2].querySelector('.post-title').offsetHeight, ran: __ran}
+      var body = sel.nodes()[3]
+      body.querySelector('.post-title').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+      await new Promise(r => setTimeout(r, 1500))
+      var raw = body.querySelector('.raw-html')
+      return {titles: sel.nodes().map(n => n.querySelector('.post-title span').textContent), untitledHeight: sel.nodes()[2].querySelector('.post-title').offsetHeight, ran: __ran,
+        before, after: page(), kept: Array.from(raw.querySelectorAll('b, em, a[href^="https"], img, details, iframe, svg')).map(n => n.tagName.toLowerCase()).join(' '),
+        dead: raw.querySelectorAll('style, script, button, input').length, jsHrefs: raw.querySelectorAll('a[href*="script:"]').length}
     })
     row('post html: what the publisher wrote shows, and nothing in it runs or restyles the page', r,
       {tagNameShows: r.titles[0] == 'The <datasette-lite> Web Component & R&D …', titleMarkupIsText: r.titles[1] == 'a title <img src=x onerror="__ran++">',
-        untitledShowsText: r.titles[2] == 'An untitled link post, so its text stands in' && r.untitledHeight > 30, nothingRan: r.ran == 0})
+        untitledShowsText: r.titles[2] == 'An untitled link post, so its text stands in' && r.untitledHeight > 30, nothingRan: r.ran == 0,
+        pageStyleUntouched: r.before == r.after, formattingKept: r.kept == 'b em a img details iframe svg', noDeadControls: r.dead == 0, noScriptLinks: r.jsHrefs == 0})
     await ctx.close()
   })
 
