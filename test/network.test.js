@@ -898,6 +898,23 @@ async function main(){
     await ctx.close()
   })
 
+  // Adam's phone, 2027-01-01: loaded at 10:23 with the 09:24 run's list, the 10:24 run wrote a new
+  // one at 10:26, and coming back to the tab at 10:28 asked for nothing (under STALE_MS)
+  test('recover: back on the tab after the hourly run wrote a new list', async () => {
+    var ctx = await context()
+    await prime(ctx)
+    S.state.list = 'stale'    // the server's answer, written 3h ago: the next run has written since
+    var v = await visit(ctx, POST, 2500)
+    var fresh0 = await hasMarker(v.page)
+    S.state.list = 'fresh'
+    await setHidden(v.page, true)
+    await setHidden(v.page, false)
+    var freshMs = await waitFresh(v.page, 5000)
+    row('recover: back on the tab a few minutes after an hourly run — its new posts show', {freshMs, footer: (await look(v.page)).footer},
+      {staleServerFirst: !fresh0 && /fresh/.test(v.footer), freshOnVisible: freshMs != null && freshMs < 2000})
+    await ctx.close()
+  })
+
   /* read-mark sync (see "read marks across devices" in script.js) ***********************/
 
   var hrefAt = i => fx.lists.fresh[i].href

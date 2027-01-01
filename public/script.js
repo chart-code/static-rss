@@ -246,10 +246,14 @@ function scheduleRefresh(){
 }
 
 // back in signal, or back on the tab: ask now, with the backoff started over. A fresh list is
-// asked for again only once it is STALE_MS old, and only once: it is still the server's answer
+// asked for again once it is STALE_MS old, or as soon as the server has had time to write the next
+// one: the hourly run rewrites items-today about an hour after the list on screen was written
+// (listAt), so a list fetched at :23 from a :24 run was superseded at :26, and coming back to the
+// tab at :28 used to keep it for another five minutes, new posts and all left off
+var NEXT_LIST_MS = 60*60e3
 function refreshNow(){
   if (document.hidden) return clearTimeout(refresh.timer)
-  if (listFresh && Date.now() - refresh.at < STALE_MS) return
+  if (listFresh && Date.now() - refresh.at < STALE_MS && !(Date.now() - listAt > NEXT_LIST_MS)) return
   refresh.tries = 0
   refreshList()
 }
