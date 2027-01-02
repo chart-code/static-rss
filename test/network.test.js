@@ -654,7 +654,7 @@ async function main(){
 
   // the Boox: Chrome 111 on Android, a slow CPU. The page was dark with grey .4-opacity text and
   // a spinning pill, which on e-ink is a black slab that never stops refreshing. html.eink makes it
-  // black on white with nothing moving, the list is up fast, and a post opens and is marked read
+  // black on white with nothing moving and no grey (a read row has a "read" mark), the list is up fast, and a post opens and is marked read
   test('e-ink: Boox (Chrome 111, 8x slower CPU)', async () => {
     var ctx = await browser.newContext({viewport: {width: 412, height: 824}, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
       userAgent: 'Mozilla/5.0 (Linux; Android 11; NoteAir2P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/111.0.5563.116 Safari/537.36'})
@@ -681,10 +681,12 @@ async function main(){
     await title.tap()
     await page.waitForFunction(() => { var n = document.querySelector('.item.active .raw-html'); return n && n.textContent.length > 10 }, null, {timeout: 10e3}).catch(() => {})
     var opened = await page.evaluate(() => { var n = document.querySelector('.item'); return {active: n.classList.contains('active'), read: n.classList.contains('read') && !!localStorage.getItem(n.__data__.href),
-      band: getComputedStyle(n.querySelector('.post-title')).backgroundColor} })
+      band: getComputedStyle(n.querySelector('.post-title')).backgroundColor, mark: getComputedStyle(n.querySelector('.post-title'), '::after').content,
+      footer: (f => f.color + ' ' + f.opacity)(getComputedStyle(document.querySelector('.rss-status')))} })
     row('e-ink: Boox (Chrome 111, 8x slower CPU)', {firstItem, loading, settled, opened},
       {einkOn: settled.eink, white: settled.bg == 'rgb(255, 255, 255)', black: settled.color == 'rgb(0, 0, 0)', still: !loading.moving && !settled.moving && !loading.spinner,
-        fast: firstItem < 3000, opens: opened.active, marksRead: opened.read, openBand: opened.band == 'rgb(0, 0, 0)'})
+        fast: firstItem < 3000, opens: opened.active, marksRead: opened.read, openBand: opened.band == 'rgb(0, 0, 0)',
+        readMark: opened.mark == '"read"', footerBlack: opened.footer == 'rgb(0, 0, 0) 1'})
     await ctx.close()
   })
 

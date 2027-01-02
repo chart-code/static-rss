@@ -158,11 +158,12 @@ h3{
 }
 @keyframes rss-spin{ to{ transform: rotate(360deg); } }
 
-/* e-ink (html.eink, set at the top of script.js; the same rule as the reader): the same design
-   and sizes, black on white with the contrast raised. No motion, which the screen ghosts on, and
-   no spinner. What was at .4 opacity is #444; borders are black; weight 500 where Roboto 300 is
-   too thin to hold up. An open post's title is a solid black band, a read one is grey on white.
-   The blog post that embeds the app sets white text and inverts its header for the dark page */
+/* e-ink (html.eink, set at the top of script.js; the same rule as the reader and the diary: Android
+   Chrome < 125, or ?eink=1). Pure black on white: no grey text, no dark rows, no opacity fades, no
+   motion and no spinner, which the screen ghosts on. An open post's title is a solid black band;
+   a read one stays black with a "read" mark at its right, in space the title always keeps. Rows
+   and footer links are taller to tap. The blog post that embeds the app sets white text and
+   inverts its header for the dark page, so those are undone here */
 html.eink, html.eink *, html.eink *::before, html.eink *::after{
   transition: none !important;
   animation: none !important;
@@ -180,27 +181,40 @@ html.eink body, html.eink a{
   color: #000;
   font-weight: 500;
 }
-html.eink .header{ filter: none; }
+html.eink .header, html.eink .header *{ filter: none; opacity: 1; }
 html.eink .item,
 html.eink .item:last-child{
   border-color: #000;
 }
-html.eink .post-title{
-  background: #fff;
-}
+html.eink .post-title,
 html.eink .read .post-title{
   background: #fff;
-  color: #555;
+  color: #000;
+  padding: 16px 10px;
+}
+html.eink .post-title .icon{ top: 19px; }
+html.eink .post-title span{ padding-right: 44px; }
+html.eink .read .post-title:after{
+  content: 'read';
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  line-height: 1;
+  padding: 2px 4px;
+  border: 1px solid #000;
 }
 html.eink .active .post-title{
   background: #000;
   color: #fff;
 }
+html.eink .active .post-title:after{ border-color: #fff; }
 html.eink .content > p,
 html.eink .raw-html > p[style^="opacity"],
 html.eink .waiting{
   opacity: 1 !important;
-  color: #444;
+  color: #000;
 }
 html.eink .raw-html,
 html.eink .raw-html *{
@@ -211,8 +225,11 @@ html.eink .raw-html *{
 html.eink .raw-html a{ text-decoration: underline; }
 html.eink .rss-status{
   opacity: 1;
-  color: #444;
+  color: #000;
+  font-size: 14px;
+  padding-bottom: 60px;
 }
+html.eink .rss-status > *{ padding: 18px 0; margin-top: -18px; margin-bottom: -18px; }
 html.eink .rss-pill{
   background: #fff;
   color: #000;
