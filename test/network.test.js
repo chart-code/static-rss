@@ -652,6 +652,42 @@ async function main(){
     await ctx.close()
   })
 
+  // the Boox: Chrome 111 on Android, a slow CPU. The page was dark with grey .4-opacity text and
+  // a spinning pill, which on e-ink is a black slab that never stops refreshing. html.eink makes it
+  // black on white with nothing moving, the list is up fast, and a post opens and is marked read
+  test('e-ink: Boox (Chrome 111, 8x slower CPU)', async () => {
+    var ctx = await browser.newContext({viewport: {width: 412, height: 824}, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+      userAgent: 'Mozilla/5.0 (Linux; Android 11; NoteAir2P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/111.0.5563.116 Safari/537.36'})
+    await ctx.route(/^https?:\/\/(?!localhost)/, r => r.abort())
+    await prime(ctx, POST, 'fresh')
+    S.set('data', 'slow', 1500)
+    var page = await ctx.newPage()
+    var cdp = await ctx.newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', {rate: 8})
+    var t0 = Date.now()
+    page.goto(POST, {waitUntil: 'commit'}).catch(() => {})
+    await page.waitForSelector('.item', {timeout: 15e3}).catch(() => {})
+    var firstItem = Date.now() - t0
+    var look = () => page.evaluate(() => {
+      var css = n => n ? getComputedStyle(n) : {}
+      var pill = document.querySelector('.rss-pill')
+      return {eink: document.documentElement.classList.contains('eink'), bg: css(document.documentElement).backgroundColor, color: css(document.querySelector('.post-title')).color,
+        moving: document.getAnimations().filter(a => a.playState == 'running').length, pillUp: !!pill && css(pill).visibility == 'visible', spinner: !!pill && pill.classList.contains('spin') && getComputedStyle(pill, '::before').display != 'none'}
+    })
+    var loading = await look()
+    await page.waitForFunction(() => /(\d+)\/\1 saved/.test((document.querySelector('.rss-status span') || {}).textContent || ''), null, {timeout: 30e3}).catch(() => {})
+    var settled = await look()
+    var title = await page.$('.item .post-title')
+    await title.tap()
+    await page.waitForFunction(() => { var n = document.querySelector('.item.active .raw-html'); return n && n.textContent.length > 10 }, null, {timeout: 10e3}).catch(() => {})
+    var opened = await page.evaluate(() => { var n = document.querySelector('.item'); return {active: n.classList.contains('active'), read: n.classList.contains('read') && !!localStorage.getItem(n.__data__.href),
+      band: getComputedStyle(n.querySelector('.post-title')).backgroundColor} })
+    row('e-ink: Boox (Chrome 111, 8x slower CPU)', {firstItem, loading, settled, opened},
+      {einkOn: settled.eink, white: settled.bg == 'rgb(255, 255, 255)', black: settled.color == 'rgb(0, 0, 0)', still: !loading.moving && !settled.moving && !loading.spinner,
+        fast: firstItem < 3000, opens: opened.active, marksRead: opened.read, openBand: opened.band == 'rgb(0, 0, 0)'})
+    await ctx.close()
+  })
+
   // the body's deadline starts over with every chunk: one still arriving is let finish, one that
   // has stopped is dropped. BODY_MS is shortened here so the row doesn't take a minute
   test('body: a trickle finishes, a stall is dropped', async () => {

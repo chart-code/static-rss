@@ -1,5 +1,32 @@
 console.clear()
 
+// e-ink (the Boox): black on white, nothing moving, no spinner. The same rule as the reader, goal
+// and the diary: Android Chrome older than 125 (the Boox ships an old one), a device model that
+// looks like a Boox, or ?eink=1 / ?eink=0, saved per device. The page itself is dark, and on e-ink
+// that read as a black slab with grey text too thin to hold up, and the pill's spinner kept the
+// whole screen refreshing
+;(function(){
+  var h = document.documentElement, KEY = 'eink'
+  var set = on => {
+    h.classList.toggle('eink', !!on)
+    var m = document.querySelector('meta[name=theme-color]')
+    if (m) m.content = on ? '#ffffff' : '#111111'
+  }
+  var saved = null
+  try {
+    var q = location.search.match(/[?&]eink=([01])/)
+    if (q) localStorage.setItem(KEY, q[1])
+    saved = localStorage.getItem(KEY)
+  } catch (e){}
+  if (saved == '1' || saved == '0') return set(saved == '1')
+  var c = navigator.userAgent.match(/Android.*Chrome\/(\d+)/)
+  if (c && +c[1] < 125) return set(true)
+  var uad = navigator.userAgentData
+  if (uad && uad.getHighEntropyValues) uad.getHighEntropyValues(['model']).then(v => {
+    if (/boox|onyx|palma|leaf|poke|nova|note ?air|tab ?(ultra|mini|x)|go ?(6|7|10)/i.test(v.model || '')) set(true)
+  }).catch(() => {})
+})()
+
 var params = new URLSearchParams(location.search)
 
 var itemURL = 'items-today'
@@ -73,7 +100,7 @@ function fetchBy(url, ms, opts){
     .then(res => { clearTimeout(timer); res.abort = () => ctrl && ctrl.abort(); return res }, err => { clearTimeout(timer); throw err })
 }
 
-function jsonBy(res, ms = BODY_MS){
+function jsonBy(res, ms = BODY_MS, how = 'json'){
   var timer, fail
   var late = new Promise((resolve, reject) => fail = reject)
   var wait = () => {
@@ -86,19 +113,20 @@ function jsonBy(res, ms = BODY_MS){
   wait()
   var body = res.body && window.TransformStream ?
     new Response(res.body.pipeThrough(new TransformStream({transform: (chunk, c) => { wait(); c.enqueue(chunk) }}))) : res
-  return Promise.race([body.json(), late])
+  return Promise.race([body[how](), late])
     .then(json => { clearTimeout(timer); return json }, err => { clearTimeout(timer); throw err })
 }
 
 // The network's answer as {json, res, real}: real is false when sw.js handed over its saved copy
 // because the network was dead (x-sw-cache — still a 200 here). Rejects on an error or a deadline.
-function fetchData(path, bust, ms = FETCH_MS){
+// how: 'blob' reads the body without parsing it, for a file fetched only to be saved
+function fetchData(path, bust, ms = FETCH_MS, how){
   var url = dataURL(path) + (bust ? '?' + Math.random() : '')
   return fetchBy(url, ms).then(res => {
     if (!res.ok || res.redirected) throw new Error(res.status)
     var real = !res.headers.get('x-sw-cache')
     if (real && !swControlled()) putData(path, res.clone())
-    return jsonBy(res).then(json => ({json, res, real}))
+    return jsonBy(res, BODY_MS, how).then(json => ({json, res, real}))
   })
 }
 
@@ -478,7 +506,8 @@ function saveLongPosts(){
   var next = () => {
     var name = !dead && todo.shift()
     if (!name) return
-    return fetchData('longposts/' + name).then(() => {
+    // only saved, not read: parsing ~180 posts in a row held up taps on a slow phone (the Boox)
+    return fetchData('longposts/' + name, false, FETCH_MS, 'blob').then(() => {
       savedSet.add(dataURL('longposts/' + name))
       drawCount()
     }, err => {
